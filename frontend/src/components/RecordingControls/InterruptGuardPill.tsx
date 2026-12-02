@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import { Hand } from 'lucide-react';
+import { Hand, MicOff } from 'lucide-react';
 import { toast } from 'sonner';
 import { interruptGuardService } from '@/services/interruptGuardService';
 
@@ -13,8 +13,9 @@ interface Props {
 const FLASH_MS = 600;
 
 /**
- * Recording-bar switch for the interrupt guard: plays the nudge tone,
- * flashes on a nudge, and shows the count and the muted state.
+ * Recording-bar switch for the interrupt guard. Shows the count and the
+ * muted state, and flashes on a nudge (the backend plays the sounds).
+ * Clicking while muted unmutes once; otherwise it turns the guard on/off.
  */
 export function InterruptGuardPill({ isRecording }: Props) {
   const [enabled, setEnabled] = useState(true);
@@ -23,15 +24,8 @@ export function InterruptGuardPill({ isRecording }: Props) {
   const [count, setCount] = useState(0);
   const [muted, setMuted] = useState(false);
   const [flashing, setFlashing] = useState(false);
+  const [announcement, setAnnouncement] = useState('');
   const flashTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-
-  // WebKit only starts audio after a user gesture; any click in the app
-  // (e.g. the record button) unlocks the nudge tone.
-  useEffect(() => {
-    const unlock = () => interruptGuardService.unlockAudio();
-    window.addEventListener('pointerdown', unlock);
-    return () => window.removeEventListener('pointerdown', unlock);
-  }, []);
 
   // Push the remembered setting to the backend, even before a recording.
   useEffect(() => {
@@ -52,10 +46,11 @@ export function InterruptGuardPill({ isRecording }: Props) {
           setDevice(event.device);
           setCount(0);
           setMuted(false);
+          setAnnouncement('');
           break;
         case 'nudge':
           setCount(event.count);
-          interruptGuardService.playTone();
+          setAnnouncement(`Let them finish. ${plural(event.count)} this call.`);
           setFlashing(true);
           if (flashTimer.current) clearTimeout(flashTimer.current);
           flashTimer.current = setTimeout(() => setFlashing(false), FLASH_MS);
@@ -63,9 +58,11 @@ export function InterruptGuardPill({ isRecording }: Props) {
         case 'muted':
           setCount(event.count);
           setMuted(true);
+          setAnnouncement('Microphone muted. Let them finish.');
           break;
         case 'unmuted':
           setMuted(false);
+          setAnnouncement('Microphone unmuted.');
           break;
         case 'mute_failed':
           toast.error(`Couldn't mute your microphone, so you'll only get nudges: ${event.message}`);
@@ -87,43 +84,65 @@ export function InterruptGuardPill({ isRecording }: Props) {
 
   if (!isRecording) return null;
 
-  const toggle = () => {
+  const isMuted = enabled && muted;
+
+  const onClick = () => {
+    if (isMuted) {
+      interruptGuardService
+        .unmuteNow()
+        .catch((error) => toast.error(`Couldn't unmute: ${error}`));
+      return;
+    }
     const next = !enabled;
     setEnabled(next);
-    if (!next) setMuted(false);
     interruptGuardService
       .setEnabled(next)
       .catch((error) => toast.error(`Couldn't change the interrupt guard: ${error}`));
   };
 
-  const label = muted ? 'Muted — let them finish' : 'Let others talk';
-  const mode = muteAllowed
-    ? 'Nudges you when you talk over someone; mutes you after 2 seconds of it'
-    : 'Nudge only: no headphones (sound from speakers would look like you talking)';
-  const title = device ? `${mode}. Microphone: ${device}` : mode;
+  const detail = muteAllowed
+    ? 'Nudges you when you talk over someone and mutes you after 2 seconds of it'
+    : 'Nudge only: sound is coming from speakers, which the mic would pick up';
+  const action = isMuted ? 'Click to unmute now.' : `Click to turn ${enabled ? 'off' : 'on'}.`;
+  const title = `${detail}. ${action}${device ? ` Microphone: ${device}` : ''}`;
 
   let style = 'bg-white text-gray-600 border-gray-200 hover:bg-gray-50';
-  if (enabled && muted) style = 'bg-red-600 text-white border-red-600';
+  if (isMuted) style = 'bg-red-600 text-white border-red-600 hover:bg-red-700';
   else if (enabled) style = 'bg-green-50 text-green-700 border-green-200';
   const ring = flashing ? 'ring-2 ring-red-500 ring-offset-1' : '';
 
   return (
-    <button
-      onClick={toggle}
-      className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-medium border transition-shadow ${style} ${ring}`}
-      title={title}
-      aria-pressed={enabled}
-    >
-      <Hand className="w-3.5 h-3.5" />
-      <span>
-        {label}
-        {enabled && !muteAllowed && !muted ? ' · nudge' : ''}
+    <>
+      <button
+        onClick={onClick}
+        className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-3 py-1 text-xs font-medium border transition-shadow focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 ${style} ${ring}`}
+        title={title}
+        aria-pressed={enabled}
+      >
+        {isMuted ? (
+          <MicOff className="w-3.5 h-3.5" aria-hidden />
+        ) : (
+          <Hand className="w-3.5 h-3.5" aria-hidden />
+        )}
+        <span>Let others talk</span>
+        {isMuted && <span>· muted, click to unmute</span>}
+        {enabled && !isMuted && !muteAllowed && <span>· no headphones</span>}
+        {count > 0 && (
+          <span
+            className={`rounded-full px-1.5 text-xs leading-4 ${isMuted ? 'bg-white/20' : 'bg-red-100 text-red-700'}`}
+            aria-label={plural(count)}
+          >
+            {count}
+          </span>
+        )}
+      </button>
+      <span role="status" aria-atomic="true" className="sr-only">
+        {announcement}
       </span>
-      {count > 0 && (
-        <span className="rounded-full bg-red-100 text-red-700 px-1.5 text-[10px] leading-4">
-          {count}
-        </span>
-      )}
-    </button>
+    </>
   );
+}
+
+function plural(count: number): string {
+  return `${count} interruption${count === 1 ? '' : 's'}`;
 }

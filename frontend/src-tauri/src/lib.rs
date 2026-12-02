@@ -719,6 +719,7 @@ pub fn run() {
             chat::api_get_chat,
             coach::api_coach_suggest,
             audio::interrupt_guard::set_interrupt_guard_enabled,
+            audio::interrupt_guard::interrupt_guard_unmute_now,
             api::open_meeting_folder,
             api::test_backend_connection,
             api::debug_backend_connection,

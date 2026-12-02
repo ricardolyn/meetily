@@ -3,6 +3,7 @@
 // talking over someone. The pipeline feeds `GuardTap` every mixing window;
 // decisions are carried out here, off the audio path.
 
+mod cue;
 pub mod detector;
 mod mic_mute;
 mod mute_state;
@@ -16,6 +17,7 @@ use serde::Serialize;
 use tauri::{AppHandle, Emitter, Manager, Runtime};
 use tokio::sync::mpsc;
 
+use cue::Cue;
 use detector::{rms, GuardDecision, InterruptGuard, NudgeKind, WindowInput};
 use mute_state::{MuteOutcome, MuteRecord, RestoreOutcome};
 
@@ -27,6 +29,9 @@ static ENABLED: AtomicBool = AtomicBool::new(true);
 /// True between `start_session` and `end_session`. The pipeline keeps
 /// flushing audio after a stop; this keeps that tail from muting again.
 static SESSION_LIVE: AtomicBool = AtomicBool::new(false);
+/// Set when the user asks to be unmuted now; the pipeline then resets the
+/// detector so it doesn't think the mic is still muted.
+static UNMUTE_REQUESTED: AtomicBool = AtomicBool::new(false);
 /// The mute currently in force, if the guard muted the mic.
 static ACTIVE: Mutex<Option<MuteRecord>> = Mutex::new(None);
 
@@ -57,6 +62,10 @@ impl GuardTap {
         if !self.muting_given_up && self.mute_unavailable.load(Ordering::SeqCst) {
             self.muting_given_up = true;
             self.guard.mute_unavailable();
+        }
+        if UNMUTE_REQUESTED.swap(false, Ordering::SeqCst) {
+            // Already unmuted by the command; only the detector needs to know.
+            let _ = self.guard.reset();
         }
         if !ENABLED.load(Ordering::Relaxed) {
             if let Some(decision) = self.guard.reset() {
@@ -116,7 +125,7 @@ pub fn start_session<R: Runtime>(
     tauri::async_runtime::spawn(async move {
         while let Some((decision, count)) = rx.recv().await {
             match decision {
-                GuardDecision::Nudge(kind) => emit(&app, GuardEvent::Nudge { kind, count }),
+                GuardDecision::Nudge(kind) => nudge(&app, kind, count),
                 GuardDecision::Mute => mute(&app, &mic_device_name, count, &unavailable),
                 GuardDecision::Unmute => unmute_now(&app),
             }
@@ -147,6 +156,7 @@ fn unmute_now<R: Runtime>(app: &AppHandle<R>) {
                 Ok(dir) => clear_state(&dir),
                 Err(e) => error!("Interrupt guard: {e}"),
             }
+            cue::play(Cue::Unmuted);
             emit(app, GuardEvent::Unmuted);
         }
         RestoreOutcome::Failed(message) => {
@@ -194,6 +204,24 @@ pub fn set_interrupt_guard_enabled<R: Runtime>(app: AppHandle<R>, enabled: bool)
     }
 }
 
+/// Unmute right away without turning the guard off (the user clicked the
+/// muted pill).
+#[tauri::command]
+pub fn interrupt_guard_unmute_now<R: Runtime>(app: AppHandle<R>) {
+    info!("Interrupt guard: unmuted by the user");
+    UNMUTE_REQUESTED.store(true, Ordering::SeqCst);
+    unmute_now(&app);
+}
+
+fn nudge<R: Runtime>(app: &AppHandle<R>, kind: NudgeKind, count: u32) {
+    // Windows flushed after a stop can still produce nudges; stay quiet.
+    if !SESSION_LIVE.load(Ordering::SeqCst) {
+        return;
+    }
+    cue::play(Cue::Nudge);
+    emit(app, GuardEvent::Nudge { kind, count });
+}
+
 /// Mute the mic. If that can't be done safely, tell the user once and
 /// give up muting for the session (nudges continue).
 fn mute<R: Runtime>(app: &AppHandle<R>, device: &str, count: u32, unavailable: &AtomicBool) {
@@ -216,6 +244,7 @@ fn mute<R: Runtime>(app: &AppHandle<R>, device: &str, count: u32, unavailable: &
                 return;
             }
             info!("Interrupt guard: muted '{device}'");
+            cue::play(Cue::Muted);
             emit(app, GuardEvent::Muted { count });
         }
         Ok(None) => info!("Interrupt guard: '{device}' was already muted; left alone"),

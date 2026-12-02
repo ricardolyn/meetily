@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import { emit, listen } from '@tauri-apps/api/event';
 import { LiveNotesPanel } from '@/components/LiveNotes/LiveNotesPanel';
 import { CoachPanel } from '@/components/Coach/CoachPanel';
+import { CallStatusStrip } from '@/components/SidePanel/CallStatusStrip';
 import { useLiveNotesContext } from '@/contexts/LiveNotesContext';
 import { useCoachContext } from '@/contexts/CoachContext';
 import type { SidePanelState } from '@/hooks/useSidePanelWindow';
@@ -56,7 +57,12 @@ function FloatingSidePanel() {
   }, []);
 
   if (!state.notesEnabled && !state.coachEnabled) {
-    return <p className="p-3 text-xs text-gray-400 italic">Waiting for the main window…</p>;
+    return (
+      <div className="flex h-full flex-col">
+        <CallStatusStrip />
+        <p className="p-3 text-xs italic text-gray-500">Waiting for the main window…</p>
+      </div>
+    );
   }
 
   const tabs = (
@@ -70,14 +76,15 @@ function FloatingSidePanel() {
 
   // Both stay mounted: each keeps its last content from events while hidden.
   return (
-    <>
-      <div className="h-full" hidden={tab !== 'notes'}>
+    <div className="flex h-full flex-col">
+      <CallStatusStrip />
+      <div className="min-h-0 flex-1" hidden={tab !== 'notes'}>
         <LiveNotesPanel tabs={tabs} />
       </div>
-      <div className="h-full" hidden={tab !== 'coach'}>
+      <div className="min-h-0 flex-1" hidden={tab !== 'coach'}>
         <CoachPanel tabs={tabs} />
       </div>
-    </>
+    </div>
   );
 }
 
