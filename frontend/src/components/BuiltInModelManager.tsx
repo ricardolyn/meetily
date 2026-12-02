@@ -291,6 +291,7 @@ export function BuiltInModelManager({ selectedModel, onModelSelect }: BuiltInMod
           const isNotDownloaded = model.status.type === 'not_downloaded';
           const isCorrupted = model.status.type === 'corrupted';
           const isError = model.status.type === 'error';
+          const isSelectable = isAvailable && !modelIsDownloading;
 
           return (
             <div
@@ -303,10 +304,21 @@ export function BuiltInModelManager({ selectedModel, onModelSelect }: BuiltInMod
                 selectedModel === model.name
                   ? 'ring-2 ring-gray-800 border-gray-800'
                   : 'border-gray-200 hover:border-gray-300',
-                isAvailable && !modelIsDownloading && 'cursor-pointer'
+                isSelectable &&
+                  'cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500'
               )}
               onClick={() => {
-                if (isAvailable && !modelIsDownloading) {
+                if (isSelectable) {
+                  onModelSelect(model.name);
+                }
+              }}
+              role={isSelectable ? 'button' : undefined}
+              tabIndex={isSelectable ? 0 : undefined}
+              aria-pressed={isSelectable ? selectedModel === model.name : undefined}
+              onKeyDown={(e) => {
+                if (!isSelectable || e.target !== e.currentTarget) return;
+                if (e.key === 'Enter' || e.key === ' ') {
+                  if (e.key === ' ') e.preventDefault();
                   onModelSelect(model.name);
                 }
               }}

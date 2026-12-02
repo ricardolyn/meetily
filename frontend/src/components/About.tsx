@@ -139,7 +139,7 @@ export function About() {
 
             {/* Footer - Compact */}
             <div className="pt-2 border-t border-gray-200 text-center">
-                <p className="text-xs text-gray-400">
+                <p className="text-xs text-gray-500">
                     Built by Zackriya Solutions
                 </p>
             </div>

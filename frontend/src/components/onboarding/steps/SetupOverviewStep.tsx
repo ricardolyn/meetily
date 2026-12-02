@@ -85,7 +85,11 @@ export function SetupOverviewStep() {
                             <TooltipProvider>
                             <Tooltip>
                                 <TooltipTrigger asChild>
-                                <button className="text-gray-400 hover:text-gray-600">
+                                <button
+                                  type="button"
+                                  aria-label="About summary providers"
+                                  className="text-gray-400 hover:text-gray-600"
+                                >
                                     <Info className="w-4 h-4" />
                                 </button>
                                 </TooltipTrigger>

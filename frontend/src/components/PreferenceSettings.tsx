@@ -153,10 +153,15 @@ export function PreferenceSettings() {
       <div className="bg-white rounded-lg border border-gray-200 p-6 shadow-sm">
         <div className="flex items-center justify-between">
           <div>
-            <h3 className="text-lg font-semibold text-gray-900 mb-2">Notifications</h3>
+            <h3 id="notifications-setting-label" className="text-lg font-semibold text-gray-900 mb-2">Notifications</h3>
             <p className="text-sm text-gray-600">Enable or disable notifications of start and end of meeting</p>
           </div>
-          <Switch checked={notificationsEnabledValue} onCheckedChange={setNotificationsEnabled} />
+          <Switch
+            id="notifications-setting"
+            aria-labelledby="notifications-setting-label"
+            checked={notificationsEnabledValue}
+            onCheckedChange={setNotificationsEnabled}
+          />
         </div>
       </div>
 

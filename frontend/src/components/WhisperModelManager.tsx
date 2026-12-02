@@ -544,10 +544,20 @@ function ModelCard({
             ? 'border-gray-200 hover:border-gray-300 bg-white'
             : 'border-gray-200 bg-gray-50'
         }
-        ${isAvailable ? '' : 'cursor-default'}
+        ${isAvailable ? 'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500' : 'cursor-default'}
       `}
       onClick={() => {
         if (isAvailable) onSelect();
+      }}
+      role={isAvailable ? 'button' : undefined}
+      tabIndex={isAvailable ? 0 : undefined}
+      aria-pressed={isAvailable ? isSelected : undefined}
+      onKeyDown={(e) => {
+        if (!isAvailable || e.target !== e.currentTarget) return;
+        if (e.key === 'Enter' || e.key === ' ') {
+          if (e.key === ' ') e.preventDefault();
+          onSelect();
+        }
       }}
     >
       {/* Recommended Badge */}

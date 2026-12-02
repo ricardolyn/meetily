@@ -82,7 +82,8 @@ export const ComplianceNotification: React.FC<ComplianceNotificationProps> = ({
           </div>
           <button
             onClick={handleClose}
-            className="text-gray-400 hover:text-gray-600 transition-colors p-0.5 rounded hover:bg-gray-100"
+            aria-label="Dismiss recording notice"
+            className="text-gray-400 hover:text-gray-600 transition-colors p-1.5 rounded hover:bg-gray-100"
           >
             <X className="h-3 w-3" />
           </button>

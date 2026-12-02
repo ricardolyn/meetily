@@ -987,17 +987,19 @@ export function ModelSettingsModal({
 
             {/* Advanced Options (Collapsible) */}
             <div>
-              <div
-                className="flex items-center justify-between cursor-pointer py-2"
+              <button
+                type="button"
+                aria-expanded={isCustomOpenAIAdvancedOpen}
+                className="flex w-full items-center justify-between cursor-pointer py-2 text-left"
                 onClick={() => setIsCustomOpenAIAdvancedOpen(!isCustomOpenAIAdvancedOpen)}
               >
-                <Label className="cursor-pointer">Advanced Options</Label>
+                <span className="text-sm font-medium leading-none cursor-pointer">Advanced Options</span>
                 {isCustomOpenAIAdvancedOpen ? (
                   <ChevronUp className="h-4 w-4 text-muted-foreground" />
                 ) : (
                   <ChevronDown className="h-4 w-4 text-muted-foreground" />
                 )}
-              </div>
+              </button>
 
               {isCustomOpenAIAdvancedOpen && (
                 <div className="space-y-3 pl-2 border-l-2 border-muted mt-2">
@@ -1070,9 +1072,10 @@ export function ModelSettingsModal({
 
         {requiresApiKey && (
           <div>
-            <Label>API Key</Label>
+            <Label htmlFor="provider-api-key">API Key</Label>
             <div className="relative mt-1">
               <Input
+                id="provider-api-key"
                 type={showApiKey ? 'text' : 'password'}
                 value={apiKey || ''}
                 onChange={(e) => setApiKey(e.target.value)}
@@ -1104,6 +1107,7 @@ export function ModelSettingsModal({
                   variant="ghost"
                   size="icon"
                   onClick={() => setShowApiKey(!showApiKey)}
+                  aria-label={showApiKey ? 'Hide API key' : 'Show API key'}
                 >
                   {showApiKey ? <EyeOff /> : <Eye />}
                 </Button>
@@ -1114,17 +1118,21 @@ export function ModelSettingsModal({
 
         {modelConfig.provider === 'ollama' && (
           <div>
-            <div
-              className="flex items-center justify-between cursor-pointer py-2"
+            <button
+              type="button"
+              aria-expanded={!isEndpointSectionCollapsed}
+              className="flex w-full items-center justify-between cursor-pointer py-2 text-left"
               onClick={() => setIsEndpointSectionCollapsed(!isEndpointSectionCollapsed)}
             >
-              <Label className="cursor-pointer">Custom Endpoint (optional)</Label>
+              <span className="text-sm font-medium leading-none cursor-pointer">
+                Custom Endpoint (optional)
+              </span>
               {isEndpointSectionCollapsed ? (
                 <ChevronDown className="h-4 w-4 text-muted-foreground" />
               ) : (
                 <ChevronUp className="h-4 w-4 text-muted-foreground" />
               )}
-            </div>
+            </button>
 
             {!isEndpointSectionCollapsed && (
               <>
@@ -1308,6 +1316,11 @@ export function ModelSettingsModal({
                     {filteredModels.map((model) => {
                       const progress = getProgress(model.name);
                       const modelIsDownloading = isDownloading(model.name);
+                      const selectModel = () => {
+                        if (!modelIsDownloading) {
+                          setModelConfig((prev: ModelConfig) => ({ ...prev, model: model.name }))
+                        }
+                      };
 
                       return (
                         <div
@@ -1317,11 +1330,18 @@ export function ModelSettingsModal({
                             modelConfig.model === model.name
                               ? 'ring-1 ring-blue-500 border-blue-500 background-blue-100'
                               : 'hover:bg-muted/50',
-                            !modelIsDownloading && 'cursor-pointer'
+                            !modelIsDownloading &&
+                              'cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500'
                           )}
-                          onClick={() => {
-                            if (!modelIsDownloading) {
-                              setModelConfig((prev: ModelConfig) => ({ ...prev, model: model.name }))
+                          onClick={selectModel}
+                          role={modelIsDownloading ? undefined : 'button'}
+                          tabIndex={modelIsDownloading ? undefined : 0}
+                          aria-pressed={modelIsDownloading ? undefined : modelConfig.model === model.name}
+                          onKeyDown={(e) => {
+                            if (e.target !== e.currentTarget) return;
+                            if (e.key === 'Enter' || e.key === ' ') {
+                              if (e.key === ' ') e.preventDefault();
+                              selectModel();
                             }
                           }}
                         >

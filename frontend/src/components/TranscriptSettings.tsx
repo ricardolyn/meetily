@@ -175,11 +175,15 @@ export function TranscriptSettings({ transcriptModelConfig, setTranscriptModelCo
 
                     {requiresApiKey && (
                         <div>
-                            <Label className="block text-sm font-medium text-gray-700 mb-1">
+                            <Label
+                                htmlFor="transcript-api-key"
+                                className="block text-sm font-medium text-gray-700 mb-1"
+                            >
                                 API Key
                             </Label>
                             <div className="relative mx-1">
                                 <Input
+                                    id="transcript-api-key"
                                     type={showApiKey ? "text" : "password"}
                                     className={`pr-24 focus:ring-1 focus:ring-blue-500 focus:border-blue-500 ${isApiKeyLocked ? 'bg-gray-100 cursor-not-allowed' : ''
                                         }`}
@@ -212,6 +216,7 @@ export function TranscriptSettings({ transcriptModelConfig, setTranscriptModelCo
                                         variant="ghost"
                                         size="icon"
                                         onClick={() => setShowApiKey(!showApiKey)}
+                                        aria-label={showApiKey ? 'Hide API key' : 'Show API key'}
                                     >
                                         {showApiKey ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
                                     </Button>

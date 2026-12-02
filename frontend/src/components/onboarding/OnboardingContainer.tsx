@@ -54,6 +54,8 @@ export function OnboardingContainer({
                 <button
                   onClick={handlePrevious}
                   disabled={!canGoPrevious || step === 1}
+                  aria-label="Previous step"
+                  aria-hidden={!canGoPrevious || step === 1 ? true : undefined}
                   className={cn(
                     'pointer-events-auto w-8 h-8 rounded-full bg-white border border-gray-200 shadow-sm flex items-center justify-center transition-all duration-200',
                     canGoPrevious && step !== 1
@@ -67,6 +69,8 @@ export function OnboardingContainer({
                 <button
                   onClick={handleNext}
                   disabled={!canGoNext || step === totalSteps}
+                  aria-label="Next step"
+                  aria-hidden={!canGoNext || step === totalSteps ? true : undefined}
                   className={cn(
                     'pointer-events-auto w-8 h-8 rounded-full bg-white border border-gray-200 shadow-sm flex items-center justify-center transition-all duration-200',
                     canGoNext && step !== totalSteps

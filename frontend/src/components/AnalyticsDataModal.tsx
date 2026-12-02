@@ -1,7 +1,8 @@
 'use client';
 
 import React from 'react';
-import { X, Info, Shield } from 'lucide-react';
+import { Info, Shield } from 'lucide-react';
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 
 interface AnalyticsDataModalProps {
   isOpen: boolean;
@@ -10,24 +11,21 @@ interface AnalyticsDataModalProps {
 }
 
 export default function AnalyticsDataModal({ isOpen, onClose, onConfirmDisable }: AnalyticsDataModalProps) {
-  if (!isOpen) return null;
-
   return (
-    <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
-      <div className="bg-white rounded-lg shadow-xl max-w-2xl w-full mx-4 max-h-[90vh] overflow-y-auto">
+    <Dialog open={isOpen} onOpenChange={(open) => { if (!open) onClose(); }}>
+      <DialogContent
+        aria-describedby={undefined}
+        className="bg-white rounded-lg shadow-xl max-w-2xl w-[calc(100%-2rem)] max-h-[90vh] overflow-y-auto p-0 gap-0 border-0"
+      >
         {/* Header */}
-        <div className="flex items-center justify-between p-6 border-b border-gray-200">
+        <DialogHeader className="flex-row items-center justify-between space-y-0 p-6 pr-12 border-b border-gray-200">
           <div className="flex items-center gap-3">
             <Shield className="w-6 h-6 text-blue-600" />
-            <h2 className="text-xl font-semibold text-gray-900">What We Collect</h2>
+            <DialogTitle className="text-xl font-semibold text-gray-900 tracking-normal leading-normal">
+              What We Collect
+            </DialogTitle>
           </div>
-          <button
-            onClick={onClose}
-            className="text-gray-400 hover:text-gray-600 transition-colors"
-          >
-            <X className="w-5 h-5" />
-          </button>
-        </div>
+        </DialogHeader>
 
         {/* Content */}
         <div className="p-6 space-y-6">
@@ -152,7 +150,7 @@ export default function AnalyticsDataModal({ isOpen, onClose, onConfirmDisable }
             Confirm: Disable Analytics
           </button>
         </div>
-      </div>
-    </div>
+      </DialogContent>
+    </Dialog>
   );
 }
