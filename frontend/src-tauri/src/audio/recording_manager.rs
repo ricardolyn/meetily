@@ -439,13 +439,13 @@ impl RecordingManager {
         self.recording_saver.set_meeting_name(name);
     }
 
-    /// Set the project root folder for this recording session.
-    /// When None, the global default recordings folder is used.
     /// Watch this recording for the user talking over others.
     pub fn set_interrupt_guard(&mut self, tap: Option<super::interrupt_guard::GuardTap>) {
         self.interrupt_guard = tap;
     }
 
+    /// Set the project root folder for this recording session.
+    /// When None, the global default recordings folder is used.
     pub fn set_project_folder(&mut self, folder: Option<std::path::PathBuf>) {
         self.recording_saver.set_project_folder(folder);
     }

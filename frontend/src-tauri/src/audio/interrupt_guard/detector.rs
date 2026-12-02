@@ -125,6 +125,16 @@ impl InterruptGuard {
         self.muted_ms.is_some()
     }
 
+    /// The mic can't be muted after all: forget a mute in progress (without
+    /// an `Unmute`) and stop muting for the rest of the session, so nudges
+    /// carry on.
+    pub fn mute_unavailable(&mut self) {
+        self.mute_allowed = false;
+        if self.muted_ms.take().is_some() {
+            self.utterance = Utterance::Settled;
+        }
+    }
+
     /// Nudges given so far.
     pub fn interruptions(&self) -> u32 {
         self.interruptions
@@ -526,5 +536,27 @@ mod tests {
     fn bluetooth_and_usb_outputs_are_not() {
         assert!(!is_loudspeaker(*b"blue", "AirPods Pro"));
         assert!(!is_loudspeaker(*b"usb ", "Jabra Evolve2"));
+    }
+    #[test]
+    fn failed_mute_resumes_nudging_and_never_mutes_again() {
+        let mut d = muted_driver();
+        d.guard.mute_unavailable();
+        assert!(!d.guard.is_muted());
+
+        let before = d.log.len();
+        d.feed(false, true, 10);
+        d.feed(false, false, 2);
+        d.feed(true, false, 5);
+        d.feed(false, false, 10);
+        d.feed(false, true, 10);
+        d.feed(true, true, 60);
+        let after: Vec<GuardDecision> = d.log[before..].iter().map(|(_, x)| *x).collect();
+        assert_eq!(
+            after,
+            vec![
+                GuardDecision::Nudge(NudgeKind::QuickJumpIn),
+                GuardDecision::Nudge(NudgeKind::Overlap),
+            ]
+        );
     }
 }

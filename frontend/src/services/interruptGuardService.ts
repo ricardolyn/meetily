@@ -13,7 +13,8 @@ export type GuardEvent =
   | { type: 'nudge'; kind: 'overlap' | 'quick_jump_in'; count: number }
   | { type: 'muted'; count: number }
   | { type: 'unmuted' }
-  | { type: 'mute_failed'; message: string };
+  | { type: 'mute_failed'; message: string }
+  | { type: 'restore_failed'; message: string };
 
 const EVENT = 'interrupt-guard';
 const STORE_KEY = 'interruptGuardEnabled';
@@ -41,10 +42,22 @@ export const interruptGuardService = {
     return listen<GuardEvent>(EVENT, (event) => callback(event.payload));
   },
 
+  /**
+   * Create (or resume) the audio context. WebKit only lets audio start from
+   * a user gesture, so call this from a click before the first beep.
+   */
+  unlockAudio(): void {
+    audioContext ??= new AudioContext();
+    if (audioContext.state === 'suspended') {
+      audioContext.resume().catch((error) => console.warn('[InterruptGuard] Audio resume failed:', error));
+    }
+  },
+
   /** A short, quiet beep in the user's ears. */
   playTone(): void {
-    audioContext ??= new AudioContext();
+    interruptGuardService.unlockAudio();
     const ctx = audioContext;
+    if (!ctx) return;
     const start = ctx.currentTime;
     const end = start + TONE_SECONDS;
 

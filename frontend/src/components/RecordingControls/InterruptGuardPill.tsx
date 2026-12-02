@@ -25,6 +25,14 @@ export function InterruptGuardPill({ isRecording }: Props) {
   const [flashing, setFlashing] = useState(false);
   const flashTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
+  // WebKit only starts audio after a user gesture; any click in the app
+  // (e.g. the record button) unlocks the nudge tone.
+  useEffect(() => {
+    const unlock = () => interruptGuardService.unlockAudio();
+    window.addEventListener('pointerdown', unlock);
+    return () => window.removeEventListener('pointerdown', unlock);
+  }, []);
+
   // Push the remembered setting to the backend, even before a recording.
   useEffect(() => {
     interruptGuardService
@@ -60,7 +68,14 @@ export function InterruptGuardPill({ isRecording }: Props) {
           setMuted(false);
           break;
         case 'mute_failed':
-          toast.error(`Couldn't mute your microphone: ${event.message}`);
+          toast.error(`Couldn't mute your microphone, so you'll only get nudges: ${event.message}`);
+          break;
+        case 'restore_failed':
+          setMuted(true);
+          toast.error(
+            `Couldn't unmute your microphone. Unmute it in System Settings ▸ Sound ▸ Input. (${event.message})`,
+            { duration: Infinity },
+          );
           break;
       }
     });

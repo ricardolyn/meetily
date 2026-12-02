@@ -9,7 +9,7 @@ mod mute_state;
 
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::Mutex;
+use std::sync::{Arc, Mutex};
 
 use log::{error, info, warn};
 use serde::Serialize;
@@ -17,7 +17,7 @@ use tauri::{AppHandle, Emitter, Manager, Runtime};
 use tokio::sync::mpsc;
 
 use detector::{rms, GuardDecision, InterruptGuard, NudgeKind, WindowInput};
-use mute_state::{MuteOutcome, MuteRecord};
+use mute_state::{MuteOutcome, MuteRecord, RestoreOutcome};
 
 /// Event the frontend listens to.
 pub const EVENT: &str = "interrupt-guard";
@@ -38,6 +38,7 @@ enum GuardEvent {
     Muted { count: u32 },
     Unmuted,
     MuteFailed { message: String },
+    RestoreFailed { message: String },
 }
 
 /// The pipeline's end of the guard: judges each window and forwards
@@ -45,11 +46,18 @@ enum GuardEvent {
 pub struct GuardTap {
     guard: InterruptGuard,
     decisions: mpsc::UnboundedSender<(GuardDecision, u32)>,
+    /// Set by the session task when the mic turns out to be unmutable.
+    mute_unavailable: Arc<AtomicBool>,
+    muting_given_up: bool,
 }
 
 impl GuardTap {
     /// Feed one mixing window: both channels' VAD state and the mic samples.
     pub fn on_window(&mut self, me_vad: bool, others_vad: bool, mic_window: &[f32]) {
+        if !self.muting_given_up && self.mute_unavailable.load(Ordering::SeqCst) {
+            self.muting_given_up = true;
+            self.guard.mute_unavailable();
+        }
         if !ENABLED.load(Ordering::Relaxed) {
             if let Some(decision) = self.guard.reset() {
                 self.send(decision);
@@ -103,24 +111,22 @@ pub fn start_session<R: Runtime>(
     );
 
     let (tx, mut rx) = mpsc::unbounded_channel::<(GuardDecision, u32)>();
+    let mute_unavailable = Arc::new(AtomicBool::new(false));
+    let unavailable = Arc::clone(&mute_unavailable);
     tauri::async_runtime::spawn(async move {
-        let mut failure_reported = false;
         while let Some((decision, count)) = rx.recv().await {
             match decision {
                 GuardDecision::Nudge(kind) => emit(&app, GuardEvent::Nudge { kind, count }),
-                GuardDecision::Mute => {
-                    mute(&app, &mic_device_name, count, &mut failure_reported);
-                }
-                GuardDecision::Unmute => {
-                    restore_active(&app);
-                    emit(&app, GuardEvent::Unmuted);
-                }
+                GuardDecision::Mute => mute(&app, &mic_device_name, count, &unavailable),
+                GuardDecision::Unmute => unmute_now(&app),
             }
         }
     });
     Some(GuardTap {
         guard: InterruptGuard::new(mute_allowed),
         decisions: tx,
+        mute_unavailable,
+        muting_given_up: false,
     })
 }
 
@@ -131,9 +137,22 @@ pub fn end_session<R: Runtime>(app: &AppHandle<R>) {
     unmute_now(app);
 }
 
+/// Undo the guard's mute, if any, and tell the frontend how it went. A
+/// failed restore keeps the record (and the recovery file) for a retry.
 fn unmute_now<R: Runtime>(app: &AppHandle<R>) {
-    if restore_active(app) {
-        emit(app, GuardEvent::Unmuted);
+    match mute_state::restore_slot(&ACTIVE, mic_mute::restore) {
+        RestoreOutcome::NothingToRestore => {}
+        RestoreOutcome::Restored(_) => {
+            match state_dir(app) {
+                Ok(dir) => clear_state(&dir),
+                Err(e) => error!("Interrupt guard: {e}"),
+            }
+            emit(app, GuardEvent::Unmuted);
+        }
+        RestoreOutcome::Failed(message) => {
+            error!("Interrupt guard: {message}");
+            emit(app, GuardEvent::RestoreFailed { message });
+        }
     }
 }
 
@@ -175,7 +194,9 @@ pub fn set_interrupt_guard_enabled<R: Runtime>(app: AppHandle<R>, enabled: bool)
     }
 }
 
-fn mute<R: Runtime>(app: &AppHandle<R>, device: &str, count: u32, failure_reported: &mut bool) {
+/// Mute the mic. If that can't be done safely, tell the user once and
+/// give up muting for the session (nudges continue).
+fn mute<R: Runtime>(app: &AppHandle<R>, device: &str, count: u32, unavailable: &AtomicBool) {
     if !SESSION_LIVE.load(Ordering::SeqCst) {
         info!("Interrupt guard: recording stopped; not muting");
         return;
@@ -205,29 +226,12 @@ fn mute<R: Runtime>(app: &AppHandle<R>, device: &str, count: u32, failure_report
                     error!("Interrupt guard: failed to undo mute: {e}");
                 }
             }
-            warn!("Interrupt guard: can't mute: {message}");
-            if !*failure_reported {
-                *failure_reported = true;
+            warn!("Interrupt guard: can't mute, nudging only from now on: {message}");
+            if !unavailable.swap(true, Ordering::SeqCst) {
                 emit(app, GuardEvent::MuteFailed { message });
             }
         }
     }
-}
-
-/// Undo the guard's mute, if any. Returns whether there was one.
-fn restore_active<R: Runtime>(app: &AppHandle<R>) -> bool {
-    let Some(record) = ACTIVE.lock().unwrap_or_else(|e| e.into_inner()).take() else {
-        return false;
-    };
-    match mic_mute::restore(&record) {
-        Ok(()) => match state_dir(app) {
-            Ok(dir) => clear_state(&dir),
-            Err(e) => error!("Interrupt guard: {e}"),
-        },
-        // Keep the file so the next launch retries.
-        Err(e) => error!("Interrupt guard: {e}"),
-    }
-    true
 }
 
 fn clear_state(dir: &std::path::Path) {

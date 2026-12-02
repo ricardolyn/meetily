@@ -86,6 +86,38 @@ pub fn persist_mute(outcome: MuteOutcome, dir: &Path) -> Result<Option<MuteRecor
     }
 }
 
+/// What undoing the guard's mute did.
+#[derive(Debug, Clone, PartialEq)]
+pub enum RestoreOutcome {
+    /// The guard had not muted anything.
+    NothingToRestore,
+    Restored(MuteRecord),
+    /// The mic is still muted; the record stays in the slot for a retry.
+    Failed(String),
+}
+
+/// Take the mute out of `slot` and undo it with `restore`. On failure the
+/// record goes back into the slot, so the mic is never forgotten while
+/// still muted.
+pub fn restore_slot(
+    slot: &std::sync::Mutex<Option<MuteRecord>>,
+    restore: impl FnOnce(&MuteRecord) -> Result<(), String>,
+) -> RestoreOutcome {
+    let mut guard = slot
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    let Some(record) = guard.take() else {
+        return RestoreOutcome::NothingToRestore;
+    };
+    match restore(&record) {
+        Ok(()) => RestoreOutcome::Restored(record),
+        Err(message) => {
+            *guard = Some(record);
+            RestoreOutcome::Failed(message)
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -174,5 +206,27 @@ mod tests {
         let saved = persist_mute(MuteOutcome::Muted(property()), dir.path());
         assert_eq!(saved, Ok(Some(property())));
         assert!(state.exists());
+    }
+    #[test]
+    fn restore_slot_empty_is_nothing() {
+        let slot = std::sync::Mutex::new(None);
+        let outcome = restore_slot(&slot, |_| panic!("nothing to restore"));
+        assert_eq!(outcome, RestoreOutcome::NothingToRestore);
+    }
+
+    #[test]
+    fn restore_slot_success_empties_slot() {
+        let slot = std::sync::Mutex::new(Some(property()));
+        let outcome = restore_slot(&slot, |_| Ok(()));
+        assert_eq!(outcome, RestoreOutcome::Restored(property()));
+        assert_eq!(*slot.lock().unwrap(), None);
+    }
+
+    #[test]
+    fn restore_slot_failure_keeps_record() {
+        let slot = std::sync::Mutex::new(Some(volume()));
+        let outcome = restore_slot(&slot, |_| Err("device busy".to_string()));
+        assert_eq!(outcome, RestoreOutcome::Failed("device busy".to_string()));
+        assert_eq!(*slot.lock().unwrap(), Some(volume()));
     }
 }
