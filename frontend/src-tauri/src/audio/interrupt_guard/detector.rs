@@ -245,6 +245,18 @@ pub fn rms(samples: &[f32]) -> f32 {
     (sum / samples.len() as f32).sqrt()
 }
 
+/// Whether sound from this output device comes out of a loudspeaker, where
+/// the mic would pick it up. `transport` is the CoreAudio transport type as
+/// its four-character code.
+pub fn is_loudspeaker(transport: [u8; 4], output_name: &str) -> bool {
+    match &transport {
+        // Built-in covers both the speakers and the headphone jack.
+        b"bltn" => !output_name.to_lowercase().contains("headphone"),
+        b"hdmi" | b"dprt" | b"airp" => true,
+        _ => false,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -454,5 +466,27 @@ mod tests {
     fn rms_of_constant_signal() {
         assert!((rms(&[0.5; 10]) - 0.5).abs() < 1e-6);
         assert!(rms(&[]).abs() < f32::EPSILON);
+    }
+    #[test]
+    fn built_in_speakers_are_loudspeakers() {
+        assert!(is_loudspeaker(*b"bltn", "MacBook Pro Speakers"));
+    }
+
+    #[test]
+    fn built_in_headphone_jack_is_not() {
+        assert!(!is_loudspeaker(*b"bltn", "External Headphones"));
+    }
+
+    #[test]
+    fn display_and_airplay_outputs_are_loudspeakers() {
+        assert!(is_loudspeaker(*b"hdmi", "LG TV"));
+        assert!(is_loudspeaker(*b"dprt", "DELL U2723QE"));
+        assert!(is_loudspeaker(*b"airp", "Living Room"));
+    }
+
+    #[test]
+    fn bluetooth_and_usb_outputs_are_not() {
+        assert!(!is_loudspeaker(*b"blue", "AirPods Pro"));
+        assert!(!is_loudspeaker(*b"usb ", "Jabra Evolve2"));
     }
 }
