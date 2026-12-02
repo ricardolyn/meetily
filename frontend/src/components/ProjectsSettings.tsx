@@ -177,7 +177,7 @@ export function ProjectsSettings() {
                   <div className="text-xs text-gray-500 truncate" title={project.folder_path}>
                     {project.folder_path}
                   </div>
-                  <div className="text-xs text-gray-400 mt-0.5">
+                  <div className="text-xs text-gray-500 mt-0.5">
                     {project.meeting_count} meeting{project.meeting_count === 1 ? '' : 's'}
                   </div>
                 </div>

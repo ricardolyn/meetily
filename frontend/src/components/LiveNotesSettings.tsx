@@ -63,8 +63,9 @@ export function LiveNotesSettings() {
       </header>
 
       <div className="flex items-center justify-between">
-        <Label className="font-normal">Run automatically when recording</Label>
+        <Label htmlFor="live-notes-auto" className="font-normal">Run automatically when recording</Label>
         <Switch
+          id="live-notes-auto"
           checked={settings.enabledByDefault}
           onCheckedChange={v => update({ enabledByDefault: v })}
         />
@@ -72,7 +73,7 @@ export function LiveNotesSettings() {
 
       <div className="flex items-center justify-between gap-4">
         <div>
-          <Label className="font-normal">Refresh interval</Label>
+          <Label htmlFor="live-notes-interval" className="font-normal">Refresh interval</Label>
           <p className="text-xs text-gray-500 mt-0.5">
             Changes apply to the next recording.
           </p>
@@ -81,7 +82,7 @@ export function LiveNotesSettings() {
           value={String(settings.intervalSeconds)}
           onValueChange={v => update({ intervalSeconds: Number(v) as LiveNotesSettings['intervalSeconds'] })}
         >
-          <SelectTrigger className="w-48">
+          <SelectTrigger id="live-notes-interval" className="w-48">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
@@ -95,12 +96,12 @@ export function LiveNotesSettings() {
       </div>
 
       <div className="flex items-center justify-between gap-4">
-        <Label className="font-normal">Model</Label>
+        <Label htmlFor="live-notes-provider" className="font-normal">Model</Label>
         <Select
           value={settings.provider}
           onValueChange={v => update({ provider: v as LiveNotesSettings['provider'], model: v === 'inherit' ? null : settings.model })}
         >
-          <SelectTrigger className="w-48">
+          <SelectTrigger id="live-notes-provider" className="w-48">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
@@ -113,8 +114,9 @@ export function LiveNotesSettings() {
 
       {settings.provider !== 'inherit' && (
         <div className="flex items-center justify-between gap-4">
-          <Label className="font-normal">Model name</Label>
+          <Label htmlFor="live-notes-model" className="font-normal">Model name</Label>
           <input
+            id="live-notes-model"
             className="w-48 h-9 rounded-md border border-input bg-transparent px-3 text-sm shadow-sm"
             placeholder="e.g. llama3:8b"
             value={settings.model ?? ''}
