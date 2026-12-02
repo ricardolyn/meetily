@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/button';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { cn } from '@/lib/utils';
 import { Download, RefreshCw, BadgeAlert, Trash2 } from 'lucide-react';
+import { useConfirmModelDelete } from '@/hooks/useConfirmModelDelete';
 import { toast } from 'sonner';
 
 interface ModelInfo {
@@ -248,6 +249,11 @@ export function BuiltInModelManager({ selectedModel, onModelSelect }: BuiltInMod
     }
   };
 
+  const { requestDelete, dialog: deleteDialog } = useConfirmModelDelete(deleteModel, (name) => {
+    const model = models.find((m) => m.name === name);
+    return model ? `${name} (${model.size_mb} MB)` : name;
+  });
+
   // Don't show loading spinner if we have downloads in progress - show the model list instead
   if (isLoading && downloadingModels.size === 0) {
     return (
@@ -271,6 +277,7 @@ export function BuiltInModelManager({ selectedModel, onModelSelect }: BuiltInMod
 
   return (
     <div>
+      {deleteDialog}
       <div className="flex items-center justify-between mb-4">
         <h4 className="text-sm font-bold">Built-in AI Models</h4>
       </div>
@@ -424,7 +431,7 @@ export function BuiltInModelManager({ selectedModel, onModelSelect }: BuiltInMod
                         size="sm"
                         onClick={(e) => {
                           e.stopPropagation();
-                          deleteModel(model.name);
+                          requestDelete(model.name);
                         }}
                       >
                         <Trash2 className="mr-2 h-4 w-4" />
@@ -439,11 +446,12 @@ export function BuiltInModelManager({ selectedModel, onModelSelect }: BuiltInMod
                       className="p-2 rounded hover:bg-gray-100 transition-colors text-gray-500 hover:text-red-600"
                       onClick={(e) => {
                         e.stopPropagation();
-                        deleteModel(model.name);
+                        requestDelete(model.name);
                       }}
                       title="Delete model"
+                      aria-label={`Delete ${model.name}`}
                     >
-                      <Trash2 className="h-4 w-4" />
+                      <Trash2 className="h-4 w-4" aria-hidden />
                     </button>
                   )}
                 </div>

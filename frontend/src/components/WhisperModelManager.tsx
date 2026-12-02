@@ -1,7 +1,8 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { listen } from '@tauri-apps/api/event';
 import { invoke } from '@tauri-apps/api/core';
-import { motion, AnimatePresence } from 'framer-motion';
+import { motion } from 'framer-motion';
+import { useConfirmModelDelete } from '@/hooks/useConfirmModelDelete';
 import { toast } from 'sonner';
 import {
   ModelInfo,
@@ -389,6 +390,12 @@ export function ModelManager({
     return `Whisper ${modelName}`;
   };
 
+  const { requestDelete, dialog: deleteDialog } = useConfirmModelDelete(deleteModel, (name) => {
+    const model = models.find((m) => m.name === name);
+    const size = model?.size_mb ? ` (${formatFileSize(model.size_mb)})` : '';
+    return `${getDisplayName(name)}${size}`;
+  });
+
   if (loading) {
     return (
       <div className={`space-y-3 ${className}`}>
@@ -417,6 +424,7 @@ export function ModelManager({
 
   return (
     <div className={`space-y-3 ${className}`}>
+      {deleteDialog}
       {/* Basic Models */}
       <div className="space-y-3">
         {basicModels.map((model) => {
@@ -434,7 +442,7 @@ export function ModelManager({
               }}
               onDownload={() => downloadModel(model.name)}
               onCancel={() => cancelDownload(model.name)}
-              onDelete={() => deleteModel(model.name)}
+              onDelete={() => requestDelete(model.name)}
               isDownloading={downloadingModels.has(model.name)}
               displayName={getDisplayName(model.name)}
             />
@@ -464,7 +472,7 @@ export function ModelManager({
                     }}
                     onDownload={() => downloadModel(model.name)}
                     onCancel={() => cancelDownload(model.name)}
-                    onDelete={() => deleteModel(model.name)}
+                    onDelete={() => requestDelete(model.name)}
                     isDownloading={downloadingModels.has(model.name)}
                     displayName={getDisplayName(model.name)}
                   />
@@ -513,7 +521,6 @@ function ModelCard({
   isDownloading,
   displayName
 }: ModelCardProps) {
-  const [isHovered, setIsHovered] = useState(false);
 
   const isAvailable = model.status === 'Available';
   const isMissing = model.status === 'Missing';
@@ -529,8 +536,6 @@ function ModelCard({
       initial={{ opacity: 0, y: 5 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.2 }}
-      onMouseEnter={() => setIsHovered(true)}
-      onMouseLeave={() => setIsHovered(false)}
       className={`
         relative rounded-lg border-2 transition-all cursor-pointer
         ${isSelected && isAvailable
@@ -607,26 +612,19 @@ function ModelCard({
                   <div className="w-2 h-2 bg-green-500 rounded-full"></div>
                   <span className="text-xs font-medium">Ready</span>
                 </div>
-                <AnimatePresence>
-                  {isHovered && (
-                    <motion.button
-                      initial={{ opacity: 0, scale: 0.8 }}
-                      animate={{ opacity: 1, scale: 1 }}
-                      exit={{ opacity: 0, scale: 0.8 }}
-                      transition={{ duration: 0.15 }}
+                <button
                       onClick={(e) => {
                         e.stopPropagation();
                         onDelete();
                       }}
-                      className="text-gray-400 hover:text-red-600 transition-colors p-1"
+                      className="text-gray-500 hover:text-red-600 transition-colors p-1 rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
                       title="Delete model to free up space"
+                      aria-label="Delete model"
                     >
                       <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
                       </svg>
-                    </motion.button>
-                  )}
-                </AnimatePresence>
+                    </button>
               </>
             )}
 

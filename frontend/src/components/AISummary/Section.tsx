@@ -4,6 +4,7 @@ import { Section as SectionType, Block } from '@/types';
 import { BlockComponent } from './Block';
 import { EditableTitle } from '../EditableTitle';
 import { useState, useRef } from 'react';
+import { ConfirmationModal } from '@/components/ConfirmationModel/confirmation-modal';
 import { motion } from 'framer-motion';
 
 interface SectionProps {
@@ -42,6 +43,7 @@ export const Section: React.FC<SectionProps> = ({
   onCreateNewBlock,
 }) => {
   const [isEditingTitle, setIsEditingTitle] = useState(false);
+  const [confirmingDelete, setConfirmingDelete] = useState(false);
   const titleInputRef = useRef<HTMLInputElement>(null);
 
   const handleTitleChange = (newTitle: string) => {
@@ -70,15 +72,26 @@ export const Section: React.FC<SectionProps> = ({
           onStartEditing={() => setIsEditingTitle(true)}
           onFinishEditing={() => setIsEditingTitle(false)}
           onChange={handleTitleChange}
-          onDelete={onSectionDelete ? () => onSectionDelete(sectionKey) : undefined}
         />
         {onSectionDelete && (
           <button
-            onClick={() => onSectionDelete(sectionKey)}
-            className="text-gray-400 hover:text-gray-600"
+            onClick={() => setConfirmingDelete(true)}
+            className="rounded text-sm text-gray-600 hover:text-red-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
           >
-            Delete
+            Delete section
           </button>
+        )}
+        {onSectionDelete && (
+          <ConfirmationModal
+            isOpen={confirmingDelete}
+            title="Delete section?"
+            text={`"${section.title}" and everything under it will be removed from this summary.`}
+            onCancel={() => setConfirmingDelete(false)}
+            onConfirm={() => {
+              setConfirmingDelete(false);
+              onSectionDelete(sectionKey);
+            }}
+          />
         )}
       </div>
       <motion.div

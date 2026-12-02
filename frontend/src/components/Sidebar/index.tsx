@@ -131,7 +131,7 @@ const Sidebar: React.FC = () => {
   // }, [settingsSaveSuccess]);
 
 
-  const [deleteModalState, setDeleteModalState] = useState<{ isOpen: boolean; itemId: string | null }>({ isOpen: false, itemId: null });
+  const [deleteModalState, setDeleteModalState] = useState<{ isOpen: boolean; itemId: string | null; title?: string }>({ isOpen: false, itemId: null });
 
   useEffect(() => {
     // Note: Don't set hardcoded defaults - let DB be the source of truth
@@ -682,7 +682,7 @@ const Sidebar: React.FC = () => {
                     <button
                       onClick={(e) => {
                         e.stopPropagation();
-                        setDeleteModalState({ isOpen: true, itemId: item.id });
+                        setDeleteModalState({ isOpen: true, itemId: item.id, title: item.title });
                       }}
                       className="hover:text-red-600 p-1 rounded-md hover:bg-red-50 flex-shrink-0"
                       aria-label="Delete meeting"
@@ -908,7 +908,8 @@ const Sidebar: React.FC = () => {
       {/* Confirmation Modal for Delete */}
       <ConfirmationModal
         isOpen={deleteModalState.isOpen}
-        text="Are you sure you want to delete this meeting? This action cannot be undone."
+        title="Delete meeting?"
+        text={`"${deleteModalState.title ?? 'This meeting'}" will be deleted from Meetily. This can't be undone.`}
         onConfirm={handleDeleteConfirm}
         onCancel={() => setDeleteModalState({ isOpen: false, itemId: null })}
       />

@@ -1,35 +1,53 @@
-import React from 'react';
+'use client';
+
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog';
+import { Button } from '@/components/ui/button';
 
 interface ConfirmationModalProps {
+  isOpen: boolean;
+  /** Says exactly what will be deleted and whether it can be undone. */
+  text: string;
   onConfirm: () => void;
   onCancel: () => void;
-  text: string;
-  isOpen: boolean;
+  title?: string;
+  confirmLabel?: string;
 }
 
-export function ConfirmationModal({ onConfirm, onCancel, text, isOpen }: ConfirmationModalProps) {
-  if (!isOpen) return null;
-
+/**
+ * Confirmation for destructive actions. Built on the Radix dialog, so it
+ * traps focus, closes on Escape and starts with focus on Cancel.
+ */
+export function ConfirmationModal({
+  isOpen,
+  text,
+  onConfirm,
+  onCancel,
+  title = 'Confirm delete',
+  confirmLabel = 'Delete',
+}: ConfirmationModalProps) {
   return (
-    <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
-      <div className="bg-white rounded-lg p-6 max-w-md w-full mx-4">
-        <h2 className="text-xl font-semibold mb-4">Confirm Delete</h2>
-        <p className="text-gray-600 mb-6">{text}</p>
-        <div className="flex justify-end space-x-4">
-          <button
-            onClick={onCancel}
-            className="px-4 py-2 text-gray-600 hover:bg-gray-100 rounded-md transition-colors"
-          >
+    <Dialog open={isOpen} onOpenChange={(open) => !open && onCancel()}>
+      <DialogContent className="sm:max-w-md">
+        <DialogHeader>
+          <DialogTitle>{title}</DialogTitle>
+          <DialogDescription className="text-gray-600">{text}</DialogDescription>
+        </DialogHeader>
+        <DialogFooter className="gap-2 sm:gap-0">
+          <Button variant="outline" onClick={onCancel} autoFocus>
             Cancel
-          </button>
-          <button
-            onClick={onConfirm}
-            className="px-4 py-2 bg-red-600 text-white hover:bg-red-700 rounded-md transition-colors"
-          >
-            Delete
-          </button>
-        </div>
-      </div>
-    </div>
+          </Button>
+          <Button variant="red" onClick={onConfirm} className="bg-red-600 hover:bg-red-700">
+            {confirmLabel}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   );
 }
