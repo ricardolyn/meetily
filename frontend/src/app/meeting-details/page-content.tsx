@@ -203,7 +203,7 @@ export default function PageContent({
         />
         <div className="flex-1 flex flex-col overflow-hidden">
           {(savedLiveNotes || savedChat) && (
-            <div className="flex items-end gap-1 px-4 pt-2 border-b border-gray-200 bg-gray-50">
+            <div className="flex items-end gap-1 px-4 pt-2 border-b border-gray-200 bg-gray-50" role="tablist" aria-label="Meeting views">
               <TabButton
                 active={activeRightTab === 'summary'}
                 onClick={() => setActiveRightTab('summary')}
@@ -287,6 +287,8 @@ function TabButton({
   return (
     <button
       type="button"
+      role="tab"
+      aria-selected={active}
       onClick={onClick}
       className={
         'px-3 py-1.5 text-sm font-medium border-b-2 -mb-px transition-colors ' +

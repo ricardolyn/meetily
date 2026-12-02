@@ -251,6 +251,7 @@ export function SummaryGeneratorButtonGroup({
             onStopGeneration();
           }}
           title="Stop summary generation"
+          aria-label="Stop summary generation"
         >
           <Square className="xl:mr-2" size={18} fill="currentColor" />
           <span className="hidden lg:inline xl:inline">Stop</span>
@@ -272,6 +273,7 @@ export function SummaryGeneratorButtonGroup({
                 ? 'Checking models...'
                 : 'Generate AI Summary'
           }
+          aria-label="Generate summary"
         >
           {isCheckingModels || isModelConfigLoading ? (
             <>
@@ -294,6 +296,7 @@ export function SummaryGeneratorButtonGroup({
             variant="outline"
             size="sm"
             title="Summary Settings"
+            aria-label="Summary Settings"
           >
             <Settings />
             <span className="hidden lg:inline">AI Model</span>
@@ -325,6 +328,7 @@ export function SummaryGeneratorButtonGroup({
               variant="outline"
               size="sm"
               title="Select summary template"
+              aria-label="Select summary template"
             >
               <FileText />
               <span className="hidden lg:inline">Template</span>

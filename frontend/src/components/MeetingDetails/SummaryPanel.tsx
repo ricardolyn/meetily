@@ -1,7 +1,6 @@
 "use client";
 
 import { Summary, SummaryResponse, Transcript } from '@/types';
-import { EditableTitle } from '@/components/EditableTitle';
 import { BlockNoteSummaryView, BlockNoteSummaryViewRef } from '@/components/AISummary/BlockNoteSummaryView';
 import { EmptyStateSummary } from '@/components/EmptyStateSummary';
 import { ModelConfig } from '@/components/ModelSettingsModal';
@@ -93,13 +92,7 @@ export function SummaryPanel({
     <div className="flex-1 min-w-0 flex flex-col bg-white overflow-hidden">
       {/* Title area */}
       <div className="p-4 border-b border-gray-200">
-        {/* <EditableTitle
-          title={meetingTitle}
-          isEditing={isEditingTitle}
-          onStartEditing={onStartEditTitle}
-          onFinishEditing={onFinishEditTitle}
-          onChange={onTitleChange}
-        /> */}
+        <h1 className="mb-2 text-lg font-semibold text-gray-900 break-words">{meetingTitle}</h1>
 
         <div className="flex items-center mb-2">
           <MeetingProjectChip
@@ -276,7 +269,7 @@ export function SummaryPanel({
               summaryStatus === 'completed' ? 'bg-green-100 text-green-700' :
                 'bg-blue-100 text-blue-700'
               }`}>
-              <p className="text-sm font-medium">{getSummaryStatusMessage(summaryStatus)}</p>
+              <p className="text-sm font-medium" role="status">{getSummaryStatusMessage(summaryStatus)}</p>
             </div>
           )}
         </div>

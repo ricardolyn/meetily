@@ -13,6 +13,7 @@ import { usePathname } from 'next/navigation'
 import { listen, UnlistenFn } from '@tauri-apps/api/event'
 import { invoke } from '@tauri-apps/api/core'
 import { TooltipProvider } from '@/components/ui/tooltip'
+import { MotionConfig } from 'framer-motion'
 import { RecordingStateProvider } from '@/contexts/RecordingStateContext'
 import { OllamaDownloadProvider } from '@/contexts/OllamaDownloadContext'
 import { TranscriptProvider } from '@/contexts/TranscriptContext'
@@ -248,7 +249,7 @@ export default function RootLayout({
     return (
       <html lang="en">
         <body className={`${sourceSans3.variable} font-sans antialiased`}>
-          {children}
+          <MotionConfig reducedMotion="user">{children}</MotionConfig>
         </body>
       </html>
     )
@@ -257,6 +258,7 @@ export default function RootLayout({
   return (
     <html lang="en">
       <body className={`${sourceSans3.variable} font-sans antialiased`}>
+        <MotionConfig reducedMotion="user">
         <AnalyticsProvider>
           <RecordingStateProvider>
             <TranscriptProvider>
@@ -307,6 +309,7 @@ export default function RootLayout({
             </TranscriptProvider>
           </RecordingStateProvider>
         </AnalyticsProvider>
+        </MotionConfig>
 
         <Toaster position="bottom-center" richColors closeButton />
       </body>

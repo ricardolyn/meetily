@@ -112,14 +112,15 @@ function PanelChrome({ tabs, status, onRefresh, onPause, extraAction, notes }: P
     <div className="flex flex-col h-full text-sm">
       <header className="flex items-center gap-2 px-3 py-2 border-b border-gray-200 bg-gray-50">
         <div className="flex-1 min-w-0">{tabs}</div>
-        <span className="text-xs text-gray-500">
+        <span className="text-xs text-gray-600" role="status">
           {status.kind === 'refreshing' && (
             <Loader2 className="w-3.5 h-3.5 animate-spin inline" />
           )}
           {status.kind === 'ok' && `updated ${formatTime(status.at)}`}
           {status.kind === 'error' && (
-            <span className="text-amber-600" title={status.message}>
+            <span className="text-amber-700" title={status.message}>
               {/timed out/i.test(status.message) ? 'took too long' : 'refresh failed'}
+              <span className="sr-only">: {status.message}</span>
             </span>
           )}
         </span>
@@ -127,6 +128,7 @@ function PanelChrome({ tabs, status, onRefresh, onPause, extraAction, notes }: P
           onClick={onRefresh}
           className="text-gray-500 hover:text-gray-800"
           title="Refresh now"
+          aria-label="Refresh now"
         >
           <RefreshCw className="w-3.5 h-3.5" />
         </button>
@@ -135,6 +137,7 @@ function PanelChrome({ tabs, status, onRefresh, onPause, extraAction, notes }: P
             onClick={extraAction.onClick}
             className="text-gray-500 hover:text-gray-800"
             title={extraAction.title}
+            aria-label={extraAction.title}
           >
             {extraAction.icon}
           </button>
@@ -143,6 +146,7 @@ function PanelChrome({ tabs, status, onRefresh, onPause, extraAction, notes }: P
           onClick={onPause}
           className="text-gray-500 hover:text-gray-800"
           title="Turn off for this meeting"
+          aria-label="Turn off for this meeting"
         >
           <X className="w-3.5 h-3.5" />
         </button>
@@ -197,7 +201,7 @@ function Section({ title, children }: { title: string; children: React.ReactNode
 }
 
 function Empty() {
-  return <p className="text-xs text-gray-400 italic">— nothing yet</p>;
+  return <p className="text-xs text-gray-500 italic">— nothing yet</p>;
 }
 
 function formatTime(iso: string): string {

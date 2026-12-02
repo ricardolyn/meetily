@@ -86,21 +86,25 @@ const TranscriptSegment = memo(function TranscriptSegment({
     return (
         <div id={`segment-${id}`} className="mb-3">
             <div className="flex items-start gap-2">
-                <Tooltip>
-                    <TooltipTrigger>
-                        <span className="text-xs text-gray-400 mt-1 flex-shrink-0 min-w-[50px]">
-                            {formatRecordingTime(timestamp)}
-                        </span>
-                    </TooltipTrigger>
-                    <TooltipContent>
-                        {confidence !== undefined && showConfidence && (
+                {confidence !== undefined && showConfidence ? (
+                    <Tooltip>
+                        <TooltipTrigger>
+                            <span className="text-xs text-gray-500 mt-1 flex-shrink-0 min-w-[50px]">
+                                {formatRecordingTime(timestamp)}
+                            </span>
+                        </TooltipTrigger>
+                        <TooltipContent>
                             <ConfidenceIndicator confidence={confidence} showIndicator={showConfidence} />
-                        )}
-                    </TooltipContent>
-                </Tooltip>
+                        </TooltipContent>
+                    </Tooltip>
+                ) : (
+                    <span className="text-xs text-gray-500 mt-1 flex-shrink-0 min-w-[50px]">
+                        {formatRecordingTime(timestamp)}
+                    </span>
+                )}
                 {speaker && (
                     <span
-                        className={`mt-1 inline-flex items-center rounded-full px-1.5 py-0.5 text-[10px] font-medium uppercase tracking-wide flex-shrink-0 ${
+                        className={`mt-1 inline-flex items-center rounded-full px-1.5 py-0.5 text-xs font-medium uppercase tracking-wide flex-shrink-0 ${
                             speaker === 'me'
                                 ? 'bg-blue-100 text-blue-700'
                                 : 'bg-amber-100 text-amber-700'

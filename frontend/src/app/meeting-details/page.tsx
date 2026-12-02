@@ -343,12 +343,12 @@ function MeetingDetailsContent() {
     return (
       <div className="flex items-center justify-center h-screen">
         <div className="text-center">
-          <p className="text-red-500 mb-4">{error}</p>
+          <p className="text-red-700 mb-4" role="alert">{error}</p>
           <button
             onClick={() => router.push('/')}
-            className="px-4 py-2 bg-blue-500 text-white rounded hover:bg-blue-600"
+            className="px-4 py-2 bg-blue-600 text-white rounded hover:bg-blue-700"
           >
-            Go Back
+            Go to Home
           </button>
         </div>
       </div>
@@ -358,7 +358,7 @@ function MeetingDetailsContent() {
   // Show loading spinner while initial data loads
   if ((isLoading || isLoadingTranscripts) || !meetingDetails) {
     return <div className="flex items-center justify-center h-screen">
-      <LoaderIcon className="animate-spin size-6 " />
+      <LoaderIcon className="animate-spin size-6 " aria-label="Loading meeting" role="status" />
     </div>;
   }
 

@@ -509,6 +509,7 @@ const Sidebar: React.FC = () => {
             <TooltipTrigger asChild>
               <button
                 onClick={() => router.push('/')}
+                aria-label="Home"
                 className={`p-2 rounded-lg transition-colors duration-150 ${isHomePage ? 'bg-gray-100' : 'hover:bg-gray-100'
                   }`}
               >
@@ -524,6 +525,7 @@ const Sidebar: React.FC = () => {
             <TooltipTrigger asChild>
               <button
                 onClick={handleRecordingToggle}
+                aria-label={isRecording ? 'Recording in progress' : 'Start recording'}
                 disabled={isRecording}
                 className={`p-2 ${isRecording ? 'bg-red-500 cursor-not-allowed' : 'bg-red-500 hover:bg-red-600'} rounded-full transition-colors duration-150 shadow-sm`}
               >
@@ -544,6 +546,7 @@ const Sidebar: React.FC = () => {
               <TooltipTrigger asChild>
                 <button
                   onClick={() => openImportDialog()}
+                  aria-label="Import audio"
                   className="p-2 rounded-lg transition-colors duration-150 hover:bg-blue-100 bg-blue-50"
                 >
                   <Upload className="w-5 h-5 text-blue-600" />
@@ -558,6 +561,7 @@ const Sidebar: React.FC = () => {
           <Tooltip>
             <TooltipTrigger asChild>
               <button
+                aria-label="Meeting notes"
                 onClick={() => {
                   if (isCollapsed) toggleCollapse();
                   toggleFolder('meetings');
@@ -577,6 +581,7 @@ const Sidebar: React.FC = () => {
             <TooltipTrigger asChild>
               <button
                 onClick={() => router.push('/settings')}
+                aria-label="Settings"
                 className={`p-2 rounded-lg transition-colors duration-150 ${isSettingsPage ? 'bg-gray-100' : 'hover:bg-gray-100'
                   }`}
               >
@@ -610,26 +615,40 @@ const Sidebar: React.FC = () => {
     const matchingResult = isMeetingItem ? findMatchingSnippet(item.id) : null;
     const hasTranscriptMatch = !!matchingResult;
 
+    const activate = () => {
+      if (item.type === 'folder') {
+        toggleFolder(item.id);
+      } else {
+        setCurrentMeeting({ id: item.id, title: item.title });
+        const basePath = item.id.startsWith('intro-call') ? '/' :
+          item.id.includes('-') ? `/meeting-details?id=${item.id}` : `/notes/${item.id}`;
+        router.push(basePath);
+      }
+    };
+
     if (isCollapsed) return null;
 
     return (
       <div key={item.id}>
         <div
-          className={`flex items-center transition-all duration-150 group ${item.type === 'folder' && depth === 0
+          className={`flex items-center transition-all duration-150 group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 ${item.type === 'folder' && depth === 0
             ? 'p-3 text-lg font-semibold h-10 mx-3 mt-3 rounded-lg'
             : `px-3 py-2 my-0.5 rounded-md text-sm ${isActive ? 'bg-blue-100 text-blue-700 font-medium' :
               hasTranscriptMatch ? 'bg-yellow-50' : 'hover:bg-gray-50'
             } cursor-pointer`
             }`}
           style={item.type === 'folder' && depth === 0 ? {} : { paddingLeft }}
-          onClick={() => {
-            if (item.type === 'folder') {
-              toggleFolder(item.id);
-            } else {
-              setCurrentMeeting({ id: item.id, title: item.title });
-              const basePath = item.id.startsWith('intro-call') ? '/' :
-                item.id.includes('-') ? `/meeting-details?id=${item.id}` : `/notes/${item.id}`;
-              router.push(basePath);
+          role="button"
+          tabIndex={0}
+          aria-current={isActive ? 'page' : undefined}
+          aria-expanded={item.type === 'folder' ? isExpanded : undefined}
+          onClick={activate}
+          onKeyDown={(e) => {
+            // Only the row itself; its edit/delete buttons handle their own keys.
+            if (e.target !== e.currentTarget) return;
+            if (e.key === 'Enter' || e.key === ' ') {
+              e.preventDefault();
+              activate();
             }
           }}
         >
@@ -649,7 +668,7 @@ const Sidebar: React.FC = () => {
                 )}
               </div>
               {searchQuery && item.id === 'meetings' && isSearching && (
-                <span className="ml-2 text-xs text-blue-500 animate-pulse">Searching...</span>
+                <span className="ml-2 text-xs text-blue-600 animate-pulse" role="status">Searching...</span>
               )}
             </>
           ) : (
@@ -668,26 +687,26 @@ const Sidebar: React.FC = () => {
                   {isMeetingItem ? formatMeetingTitle(item) : item.title}
                 </span>
                 {isMeetingItem && (
-                  <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity duration-150">
+                  <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 transition-opacity duration-150">
                     <button
                       onClick={(e) => {
                         e.stopPropagation();
                         handleEditStart(item.id, item.title);
                       }}
-                      className="hover:text-blue-600 p-1 rounded-md hover:bg-blue-50 flex-shrink-0"
-                      aria-label="Edit meeting title"
+                      className="hover:text-blue-600 p-1 rounded-md hover:bg-blue-50 flex-shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
+                      aria-label={`Rename ${item.title}`}
                     >
-                      <Pencil className="w-4 h-4" />
+                      <Pencil className="w-4 h-4" aria-hidden />
                     </button>
                     <button
                       onClick={(e) => {
                         e.stopPropagation();
                         setDeleteModalState({ isOpen: true, itemId: item.id, title: item.title });
                       }}
-                      className="hover:text-red-600 p-1 rounded-md hover:bg-red-50 flex-shrink-0"
-                      aria-label="Delete meeting"
+                      className="hover:text-red-600 p-1 rounded-md hover:bg-red-50 flex-shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
+                      aria-label={`Delete ${item.title}`}
                     >
-                      <Trash2 className="w-4 h-4" />
+                      <Trash2 className="w-4 h-4" aria-hidden />
                     </button>
                   </div>
                 )}
@@ -733,6 +752,8 @@ const Sidebar: React.FC = () => {
       {/* Floating collapse button */}
       <button
         onClick={toggleCollapse}
+        aria-label={isCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+        aria-expanded={!isCollapsed}
         className="absolute -right-6 top-20 z-50 p-1 bg-white hover:bg-gray-100 rounded-full shadow-lg border"
         style={{ transform: 'translateX(50%)' }}
       >
@@ -764,7 +785,7 @@ const Sidebar: React.FC = () => {
 
                 <div className="relative mb-1">
                   <InputGroup >
-                    <InputGroupInput placeholder='Search meeting content...' value={searchQuery}
+                    <InputGroupInput placeholder='Search meeting content...' aria-label="Search meetings" value={searchQuery}
                       onChange={(e) => handleSearchChange(e.target.value)}
                     />
                     <InputGroupAddon>
@@ -774,8 +795,9 @@ const Sidebar: React.FC = () => {
                       <InputGroupAddon align={'inline-end'}>
                         <InputGroupButton
                           onClick={() => handleSearchChange('')}
+                          aria-label="Clear search"
                         >
-                          <X />
+                          <X aria-hidden />
                         </InputGroupButton>
                       </InputGroupAddon>
                     }
@@ -791,13 +813,15 @@ const Sidebar: React.FC = () => {
           {/* Fixed navigation items */}
           <div className="flex-shrink-0">
             {!isCollapsed && (
-              <div
+              <button
+                type="button"
                 onClick={() => router.push('/')}
-                className="p-3  text-lg font-semibold items-center hover:bg-gray-100 h-10   flex mx-3 mt-3 rounded-lg cursor-pointer"
+                aria-current={pathname === '/' ? 'page' : undefined}
+                className="p-3 text-lg font-semibold items-center hover:bg-gray-100 h-10 flex w-[calc(100%-1.5rem)] mx-3 mt-3 rounded-lg cursor-pointer text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
               >
-                <Home className="w-4 h-4 mr-2" />
+                <Home className="w-4 h-4 mr-2" aria-hidden />
                 <span>Home</span>
-              </div>
+              </button>
             )}
           </div>
 
@@ -815,7 +839,7 @@ const Sidebar: React.FC = () => {
                       <NotebookPen className="w-4 h-4 mr-2 text-gray-600" />
                       <span className="text-gray-700">{item.title}</span>
                       {searchQuery && item.id === 'meetings' && isSearching && (
-                        <span className="ml-2 text-xs text-blue-500 animate-pulse">Searching...</span>
+                        <span className="ml-2 text-xs text-blue-600 animate-pulse" role="status">Searching...</span>
                       )}
                     </div>
                   </div>
@@ -851,6 +875,18 @@ const Sidebar: React.FC = () => {
                         </div>
                       )}
                       {item.children!.map(child => renderItem(child, 1))}
+                      {item.id === 'meetings' && searchQuery.trim() && !isSearching && item.children!.length === 0 && (
+                        <div className="px-3 py-4 text-sm text-gray-600" role="status">
+                          No meetings match “{searchQuery.trim()}”.{' '}
+                          <button
+                            type="button"
+                            onClick={() => handleSearchChange('')}
+                            className="text-blue-700 underline underline-offset-2 hover:text-blue-800"
+                          >
+                            Clear search
+                          </button>
+                        </div>
+                      )}
                     </div>
                   ))}
               </div>

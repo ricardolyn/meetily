@@ -44,7 +44,7 @@ export function ChatPanel({ ask }: Props) {
       <header className="flex items-center gap-2 px-3 py-2 border-b border-gray-200 bg-gray-50">
         <span className="flex-1 font-medium text-gray-700">Ask this meeting</span>
         {status.kind === 'error' && (
-          <span className="text-xs text-amber-600" title={status.message}>
+          <span className="text-xs text-amber-700" title={status.message}>
             {/timed out/i.test(status.message) ? 'took too long' : 'failed'}
           </span>
         )}
@@ -52,14 +52,15 @@ export function ChatPanel({ ask }: Props) {
           onClick={() => setEnabledForMeeting(false)}
           className="text-gray-500 hover:text-gray-800"
           title="Close chat for this meeting"
+          aria-label="Close chat for this meeting"
         >
           <X className="w-3.5 h-3.5" />
         </button>
       </header>
 
-      <div ref={scrollRef} className="flex-1 overflow-y-auto p-3 space-y-3">
+      <div ref={scrollRef} className="flex-1 overflow-y-auto p-3 space-y-3" role="log" aria-live="polite" aria-label="Chat messages">
         {messages.length === 0 && status.kind !== 'asking' && (
-          <p className="text-xs text-gray-400 italic">
+          <p className="text-xs text-gray-500 italic">
             Ask a question about what&apos;s been discussed so far.
           </p>
         )}
@@ -73,7 +74,7 @@ export function ChatPanel({ ask }: Props) {
           </div>
         )}
         {status.kind === 'error' && (
-          <p className="text-xs text-amber-600">{status.message}</p>
+          <p className="text-xs text-amber-700">{status.message}</p>
         )}
       </div>
 
@@ -92,6 +93,7 @@ export function ChatPanel({ ask }: Props) {
             disabled={!draft.trim() || isAsking}
             className="inline-flex items-center justify-center rounded-md bg-blue-600 text-white w-8 h-8 disabled:opacity-40 hover:bg-blue-700"
             title="Send"
+            aria-label="Send"
           >
             <Send className="w-4 h-4" />
           </button>

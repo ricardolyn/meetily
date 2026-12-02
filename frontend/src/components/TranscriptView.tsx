@@ -285,7 +285,7 @@ export const TranscriptView: React.FC<TranscriptViewProps> = ({ transcripts, isR
               {/* Speaker attribution chip: mic = "Me", system audio = "Others" */}
               {transcript.speaker && (
                 <span
-                  className={`text-[10px] font-medium uppercase tracking-wide mt-1 px-1.5 py-0.5 rounded flex-shrink-0 ${
+                  className={`text-xs font-medium uppercase tracking-wide mt-1 px-1.5 py-0.5 rounded flex-shrink-0 ${
                     transcript.speaker === 'me'
                       ? 'bg-blue-100 text-blue-700'
                       : 'bg-amber-100 text-amber-700'

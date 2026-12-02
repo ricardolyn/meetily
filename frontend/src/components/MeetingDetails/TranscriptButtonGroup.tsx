@@ -49,6 +49,7 @@ export function TranscriptButtonGroup({
           }}
           disabled={transcriptCount === 0}
           title={transcriptCount === 0 ? 'No transcript available' : 'Copy Transcript'}
+          aria-label="Copy transcript"
         >
           <Copy />
           <span className="hidden lg:inline">Copy</span>
@@ -63,6 +64,7 @@ export function TranscriptButtonGroup({
             onOpenMeetingFolder();
           }}
           title="Open Recording Folder"
+          aria-label="Open Recording Folder"
         >
           <FolderOpen className="xl:mr-2" size={18} />
           <span className="hidden lg:inline">Recording</span>
@@ -78,6 +80,7 @@ export function TranscriptButtonGroup({
               setShowRetranscribeDialog(true);
             }}
             title="Retranscribe to enhance your recorded audio"
+            aria-label="Retranscribe to enhance your recorded audio"
           >
             <RefreshCw className="xl:mr-2" size={18} />
             <span className="hidden lg:inline">Enhance</span>

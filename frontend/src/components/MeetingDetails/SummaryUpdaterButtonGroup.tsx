@@ -30,8 +30,9 @@ export function SummaryUpdaterButtonGroup({
       <Button
         variant="outline"
         size="sm"
-        className={`${isDirty ? 'bg-green-200' : ""}`}
-        title={isSaving ? "Saving" : "Save Changes"}
+        className={`relative ${isDirty ? 'border-amber-400 bg-amber-50' : ""}`}
+        title={isSaving ? "Saving" : isDirty ? "Save changes (unsaved)" : "Save Changes"}
+        aria-label={isSaving ? "Saving" : isDirty ? "Save changes, unsaved changes" : "Save changes"}
         onClick={() => {
           Analytics.trackButtonClick('save_changes', 'meeting_details');
           onSave();
@@ -46,7 +47,10 @@ export function SummaryUpdaterButtonGroup({
         ) : (
           <>
             <Save />
-            <span className="hidden lg:inline">Save</span>
+            <span className="hidden lg:inline">{isDirty ? 'Save · unsaved' : 'Save'}</span>
+            {isDirty && (
+              <span className="absolute -right-1 -top-1 h-2.5 w-2.5 rounded-full bg-amber-500 lg:hidden" aria-hidden />
+            )}
           </>
         )}
       </Button>
@@ -56,6 +60,7 @@ export function SummaryUpdaterButtonGroup({
         variant="outline"
         size="sm"
         title="Copy Summary"
+        aria-label="Copy Summary"
         onClick={() => {
           Analytics.trackButtonClick('copy_summary', 'meeting_details');
           onCopy();
@@ -73,6 +78,7 @@ export function SummaryUpdaterButtonGroup({
           variant="outline"
           size="sm"
           title="Find in Summary"
+          aria-label="Find in Summary"
           onClick={() => {
             Analytics.trackButtonClick('find_in_summary', 'meeting_details');
             onFind();

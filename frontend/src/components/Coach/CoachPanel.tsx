@@ -126,6 +126,7 @@ function CoachChrome({
           onClick={extraAction.onClick}
           className="text-gray-500 hover:text-gray-800"
           title={extraAction.title}
+          aria-label={extraAction.title}
         >
           {extraAction.icon}
         </button>
@@ -133,6 +134,7 @@ function CoachChrome({
           onClick={onClose}
           className="text-gray-500 hover:text-gray-800"
           title="Turn off Coach for this meeting"
+          aria-label="Turn off Coach for this meeting"
         >
           <X className="w-3.5 h-3.5" />
         </button>
@@ -142,7 +144,7 @@ function CoachChrome({
         {children}
         <SuggestionView suggestion={suggestion} isRefreshing={isRefreshing} />
         {status.kind === 'error' && (
-          <p className="text-xs text-amber-600" title={status.message}>
+          <p className="text-xs text-amber-700" title={status.message} role="status">
             {/timed out/i.test(status.message) ? 'The model took too long. Try again.' : status.message}
           </p>
         )}
@@ -175,7 +177,7 @@ function SuggestionView({
 }) {
   if (!suggestion) {
     return (
-      <p className="text-xs text-gray-400 italic">
+      <p className="text-xs text-gray-500 italic">
         {isRefreshing
           ? 'Reading the conversation…'
           : 'Click “Suggest what to say” whenever you want a hint.'}
@@ -211,6 +213,7 @@ function ContextEditor({ value, onChange }: { value: string; onChange: (v: strin
   return (
     <Section
       title="Context"
+      aria-label="Context"
       action={
         <button
           onClick={() => setEditing(!editing)}

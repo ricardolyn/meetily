@@ -212,3 +212,12 @@
     overflow: visible !important;
   }
 }
+/* Respect macOS "Reduce motion": stop decorative pulsing/bouncing.
+   Loading spinners (animate-spin) keep turning; they show work in progress. */
+@media (prefers-reduced-motion: reduce) {
+  .animate-pulse,
+  .animate-bounce,
+  .animate-ping {
+    animation: none;
+  }
+}
