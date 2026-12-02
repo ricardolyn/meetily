@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { emit, listen } from '@tauri-apps/api/event';
-import { Loader2, PanelRightClose, RefreshCw, Square, X } from 'lucide-react';
+import { ExternalLink, Loader2, PanelRightClose, RefreshCw, X } from 'lucide-react';
 import {
   useLiveNotesContext,
   type LiveNotesStatus,
@@ -38,7 +38,7 @@ function InlineLiveNotesPanel({ tabs }: { tabs: React.ReactNode }) {
       onRefresh={refresh}
       onPause={() => setEnabledForMeeting(false)}
       extraAction={{
-        icon: <Square className="w-3.5 h-3.5" />,
+        icon: <ExternalLink className="w-3.5 h-3.5" />,
         title: 'Pop out to floating window',
         onClick: () => setPanelMode('floating'),
       }}

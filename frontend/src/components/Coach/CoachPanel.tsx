@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { emit, listen } from '@tauri-apps/api/event';
-import { Loader2, PanelRightClose, RefreshCw, Square, X } from 'lucide-react';
+import { ExternalLink, Loader2, PanelRightClose, RefreshCw, X } from 'lucide-react';
 import { Textarea } from '@/components/ui/textarea';
 import { useCoachContext, type CoachStatus } from '@/contexts/CoachContext';
 import { useLiveNotesContext } from '@/contexts/LiveNotesContext';
@@ -33,7 +33,7 @@ function InlineCoachPanel({ tabs }: { tabs: React.ReactNode }) {
       onRefresh={refresh}
       onClose={() => setEnabledForMeeting(false)}
       extraAction={{
-        icon: <Square className="w-3.5 h-3.5" />,
+        icon: <ExternalLink className="w-3.5 h-3.5" />,
         title: 'Pop out to floating window',
         onClick: () => setPanelMode('floating'),
       }}

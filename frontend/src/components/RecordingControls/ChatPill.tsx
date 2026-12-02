@@ -1,6 +1,6 @@
 'use client';
 
-import { MessageSquare } from 'lucide-react';
+import { Check, MessageSquare } from 'lucide-react';
 import { useChatContext } from '@/contexts/ChatContext';
 
 interface Props {
@@ -21,10 +21,12 @@ export function ChatPill({ isRecording }: Props) {
           ? 'bg-blue-50 text-blue-700 border-blue-200'
           : 'bg-white text-gray-600 border-gray-200 hover:bg-gray-50'
       }`}
+      aria-pressed={enabledForMeeting}
       title="Ask questions about this meeting"
     >
       <MessageSquare className="w-3.5 h-3.5" />
       <span>Ask</span>
+      {enabledForMeeting && <Check className="w-3 h-3" aria-hidden />}
     </button>
   );
 }

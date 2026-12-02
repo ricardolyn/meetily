@@ -36,6 +36,7 @@ export function LiveNotesPill({ isRecording }: Props) {
             ? 'bg-blue-50 text-blue-700 border-blue-200'
             : 'bg-white text-gray-600 border-gray-200 hover:bg-gray-50'
         }`}
+        aria-pressed={enabledForMeeting}
         title="Toggle live notes for this meeting"
       >
         <Sparkles className="w-3.5 h-3.5" />
@@ -47,6 +48,7 @@ export function LiveNotesPill({ isRecording }: Props) {
           <button
             className="inline-flex items-center justify-center w-6 h-6 rounded-full hover:bg-gray-100 text-gray-500"
             title="Live notes options"
+            aria-label="Live notes options"
           >
             <ChevronDown className="w-3 h-3" />
           </button>

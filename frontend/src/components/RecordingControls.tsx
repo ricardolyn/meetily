@@ -27,6 +27,8 @@ interface RecordingControlsProps {
   meetingName?: string;
 }
 
+const STOP_CONFIRM_MS = 3000;
+
 export const RecordingControls: React.FC<RecordingControlsProps> = ({
   isRecording,
   barHeights,
@@ -182,6 +184,15 @@ export const RecordingControls: React.FC<RecordingControlsProps> = ({
       setIsStopping(false);
     }
   }, [onRecordingStop]);
+
+  // Stop needs a second click within STOP_CONFIRM_MS, so a stray click
+  // doesn't end the recording mid-call.
+  const [confirmingStop, setConfirmingStop] = useState(false);
+  useEffect(() => {
+    if (!confirmingStop) return;
+    const timer = setTimeout(() => setConfirmingStop(false), STOP_CONFIRM_MS);
+    return () => clearTimeout(timer);
+  }, [confirmingStop]);
 
   const handleStopRecording = useCallback(async () => {
     console.log('handleStopRecording called - isRecording:', isRecording, 'isStarting:', isStarting, 'isStopping:', isStopping);
@@ -361,8 +372,9 @@ export const RecordingControls: React.FC<RecordingControlsProps> = ({
                             handleStartRecording();
                           }}
                           disabled={isStarting || isProcessing || isRecordingDisabled || isValidatingModel}
-                          className={`w-12 h-12 flex items-center justify-center ${isStarting || isProcessing || isValidatingModel ? 'bg-gray-400' : 'bg-red-500 hover:bg-red-600'
-                            } rounded-full text-white transition-colors relative`}
+                          aria-label="Start recording"
+                          className={`w-12 h-12 flex items-center justify-center ${isStarting || isProcessing || isValidatingModel || isRecordingDisabled ? 'bg-gray-400' : 'bg-red-500 hover:bg-red-600'
+                            } rounded-full text-white transition-colors relative disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500`}
                         >
                           {isValidatingModel ? (
                             <div className="animate-spin rounded-full h-5 w-5 border-b-2 border-white"></div>
@@ -381,17 +393,23 @@ export const RecordingControls: React.FC<RecordingControlsProps> = ({
                       <TooltipTrigger asChild>
                         <button
                           onClick={() => {
+                            if (!confirmingStop) {
+                              setConfirmingStop(true);
+                              return;
+                            }
+                            setConfirmingStop(false);
                             Analytics.trackButtonClick('stop_recording', 'recording_controls');
                             handleStopRecording();
                           }}
                           disabled={isStopping}
-                          className={`w-10 h-10 flex items-center justify-center ${isStopping ? 'bg-gray-400' : 'bg-red-500 hover:bg-red-600'
-                            } rounded-full text-white transition-colors relative`}
+                          aria-label={confirmingStop ? 'Click again to stop recording' : 'Stop recording'}
+                          className={`w-10 h-10 flex items-center justify-center ${isStopping ? 'bg-gray-400' : confirmingStop ? 'bg-red-700 ring-2 ring-red-300' : 'bg-red-500 hover:bg-red-600'
+                            } rounded-full text-white transition-colors relative focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500`}
                         >
-                          <Square size={16} />
-                          {isStopping && (
-                            <div className="absolute -top-8 text-gray-600 font-medium text-xs">
-                              Stopping...
+                          <Square size={16} aria-hidden />
+                          {(isStopping || confirmingStop) && (
+                            <div className="absolute -top-8 whitespace-nowrap text-gray-700 font-medium text-xs" role="status">
+                              {isStopping ? 'Stopping...' : 'Click again to stop'}
                             </div>
                           )}
                         </button>
