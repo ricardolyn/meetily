@@ -26,6 +26,7 @@ import { ChatPanel } from '@/components/Chat/ChatPanel';
 import { useLiveChat } from '@/hooks/useLiveChat';
 import { useChatContext } from '@/contexts/ChatContext';
 import { CoachPill } from '@/components/RecordingControls/CoachPill';
+import { InterruptGuardPill } from '@/components/RecordingControls/InterruptGuardPill';
 import { CoachContextButton } from '@/components/RecordingControls/CoachContextButton';
 import { useCoach } from '@/hooks/useCoach';
 import { useCoachContext } from '@/contexts/CoachContext';
@@ -313,6 +314,7 @@ export default function Home() {
                     <LiveNotesPill isRecording={recordingState.isRecording} />
                     <ChatPill isRecording={recordingState.isRecording} />
                     <CoachPill isRecording={recordingState.isRecording} />
+                    <InterruptGuardPill isRecording={recordingState.isRecording} />
                   </div>
                   <div className="bg-white rounded-full shadow-lg flex items-center">
                     <RecordingControls
