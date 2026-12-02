@@ -134,7 +134,11 @@ impl InterruptGuard {
         if others_fell {
             self.others_fell_at = Some(self.now);
         }
-        self.others_quiet_ms = if others_vad { 0 } else { self.others_quiet_ms + WINDOW };
+        self.others_quiet_ms = if others_vad {
+            0
+        } else {
+            self.others_quiet_ms + WINDOW
+        };
         self.others_was_speaking = others_vad;
     }
 
@@ -203,7 +207,9 @@ impl InterruptGuard {
             return Some(self.nudge(NudgeKind::QuickJumpIn));
         }
         if others_vad && self.now - start >= HANGOVER_MS {
-            self.utterance = Utterance::Overlapping { overlap_ms: self.now - start };
+            self.utterance = Utterance::Overlapping {
+                overlap_ms: self.now - start,
+            };
             return Some(self.nudge(NudgeKind::Overlap));
         }
         None
@@ -273,7 +279,11 @@ mod tests {
 
     impl Driver {
         fn new(mute_allowed: bool) -> Self {
-            Self { guard: InterruptGuard::new(mute_allowed), window: 0, log: Vec::new() }
+            Self {
+                guard: InterruptGuard::new(mute_allowed),
+                window: 0,
+                log: Vec::new(),
+            }
         }
 
         /// Feed `n` identical windows; returns the window index after them.
@@ -283,7 +293,11 @@ mod tests {
 
         fn feed_level(&mut self, me: bool, others: bool, mic_rms: f32, n: usize) -> usize {
             for _ in 0..n {
-                let input = WindowInput { me_vad: me, others_vad: others, mic_rms };
+                let input = WindowInput {
+                    me_vad: me,
+                    others_vad: others,
+                    mic_rms,
+                };
                 for decision in self.guard.on_window(input) {
                     self.log.push((self.window, decision));
                 }
@@ -297,7 +311,10 @@ mod tests {
         }
 
         fn at(&self, decision: GuardDecision) -> Option<usize> {
-            self.log.iter().find(|(_, d)| *d == decision).map(|(w, _)| *w)
+            self.log
+                .iter()
+                .find(|(_, d)| *d == decision)
+                .map(|(w, _)| *w)
         }
     }
 
@@ -322,7 +339,10 @@ mod tests {
         let mut d = Driver::new(true);
         d.feed(false, true, 10);
         d.feed(true, true, 20);
-        assert_eq!(d.decisions(), vec![GuardDecision::Nudge(NudgeKind::Overlap)]);
+        assert_eq!(
+            d.decisions(),
+            vec![GuardDecision::Nudge(NudgeKind::Overlap)]
+        );
         assert_eq!(d.at(GuardDecision::Nudge(NudgeKind::Overlap)), Some(18));
         assert_eq!(d.guard.interruptions(), 1);
     }
@@ -350,7 +370,10 @@ mod tests {
         let mut d = Driver::new(false);
         d.feed(false, true, 10);
         d.feed(true, true, 60);
-        assert_eq!(d.decisions(), vec![GuardDecision::Nudge(NudgeKind::Overlap)]);
+        assert_eq!(
+            d.decisions(),
+            vec![GuardDecision::Nudge(NudgeKind::Overlap)]
+        );
         assert!(!d.guard.is_muted());
     }
 
@@ -380,8 +403,14 @@ mod tests {
         // Real stop at fall - 8; speaking at real stop + 13 windows = 650 ms.
         d.feed(false, false, 5);
         d.feed(true, false, 10);
-        assert_eq!(d.decisions(), vec![GuardDecision::Nudge(NudgeKind::QuickJumpIn)]);
-        assert_eq!(d.at(GuardDecision::Nudge(NudgeKind::QuickJumpIn)), Some(fall + 5));
+        assert_eq!(
+            d.decisions(),
+            vec![GuardDecision::Nudge(NudgeKind::QuickJumpIn)]
+        );
+        assert_eq!(
+            d.at(GuardDecision::Nudge(NudgeKind::QuickJumpIn)),
+            Some(fall + 5)
+        );
     }
 
     #[test]
@@ -399,7 +428,10 @@ mod tests {
         d.feed(false, true, 38);
         d.feed(true, true, 2);
         d.feed(true, false, 60);
-        assert_eq!(d.decisions(), vec![GuardDecision::Nudge(NudgeKind::QuickJumpIn)]);
+        assert_eq!(
+            d.decisions(),
+            vec![GuardDecision::Nudge(NudgeKind::QuickJumpIn)]
+        );
     }
 
     #[test]
@@ -409,7 +441,10 @@ mod tests {
         d.feed(false, false, 2);
         d.feed(true, false, 4);
         d.feed(true, true, 60);
-        assert_eq!(d.decisions(), vec![GuardDecision::Nudge(NudgeKind::QuickJumpIn)]);
+        assert_eq!(
+            d.decisions(),
+            vec![GuardDecision::Nudge(NudgeKind::QuickJumpIn)]
+        );
     }
 
     #[test]
@@ -435,7 +470,10 @@ mod tests {
         d.feed(true, true, 20);
         d.feed(true, false, 3);
         d.feed(true, true, 40);
-        assert_eq!(d.decisions(), vec![GuardDecision::Nudge(NudgeKind::Overlap)]);
+        assert_eq!(
+            d.decisions(),
+            vec![GuardDecision::Nudge(NudgeKind::Overlap)]
+        );
     }
 
     #[test]

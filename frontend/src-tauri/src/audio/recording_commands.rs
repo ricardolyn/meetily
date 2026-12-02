@@ -323,6 +323,12 @@ pub async fn start_recording_with_meeting_name<R: Runtime>(
     });
 
     // Start recording with resolved devices (replaces start_recording_with_defaults_and_auto_save call)
+    manager.set_interrupt_guard(super::interrupt_guard::start_session(
+        app.clone(),
+        microphone_device.as_ref().map_or_else(String::new, |d| d.name.clone()),
+        system_device.is_some(),
+    ));
+
     let transcription_receiver = manager
         .start_recording(microphone_device, system_device, auto_save)
         .await
@@ -519,6 +525,12 @@ pub async fn start_recording_with_devices_and_meeting<R: Runtime>(
     });
 
     // Start recording with specified devices and auto_save setting
+    manager.set_interrupt_guard(super::interrupt_guard::start_session(
+        app.clone(),
+        mic_device.as_ref().map_or_else(String::new, |d| d.name.clone()),
+        system_device.is_some(),
+    ));
+
     let transcription_receiver = manager
         .start_recording(mic_device, system_device, auto_save)
         .await
@@ -611,6 +623,9 @@ pub async fn stop_recording<R: Runtime>(
         info!("Recording was not active");
         return Ok(());
     }
+
+    // Give the user their microphone back before anything slow happens
+    super::interrupt_guard::end_session(&app);
 
     // Emit shutdown progress to frontend
     let _ = app.emit(

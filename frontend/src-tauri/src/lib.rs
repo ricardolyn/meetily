@@ -436,6 +436,9 @@ pub fn run() {
         .setup(|_app| {
             log::info!("Application setup complete");
 
+            // Unmute the mic if the app died while the interrupt guard had it muted
+            audio::interrupt_guard::recover_on_launch(_app.handle());
+
             // Initialize system tray
             if let Err(e) = tray::create_tray(_app.handle()) {
                 log::error!("Failed to create system tray: {}", e);
@@ -715,6 +718,7 @@ pub fn run() {
             chat::api_save_chat,
             chat::api_get_chat,
             coach::api_coach_suggest,
+            audio::interrupt_guard::set_interrupt_guard_enabled,
             api::open_meeting_folder,
             api::test_backend_connection,
             api::debug_backend_connection,
@@ -815,6 +819,7 @@ pub fn run() {
         .run(|_app_handle, event| {
             if let tauri::RunEvent::Exit = event {
                 log::info!("Application exiting, cleaning up resources...");
+                audio::interrupt_guard::end_session(_app_handle);
                 tauri::async_runtime::block_on(async {
                     // Clean up database connection and checkpoint WAL
                     if let Some(app_state) = _app_handle.try_state::<state::AppState>() {

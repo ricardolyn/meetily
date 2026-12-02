@@ -20,6 +20,7 @@ pub mod recording_state;
 pub mod pipeline;
 pub mod stream;
 pub mod recording_manager;
+pub mod interrupt_guard;
 pub mod recording_commands;
 pub mod recording_preferences;
 pub mod recording_saver;

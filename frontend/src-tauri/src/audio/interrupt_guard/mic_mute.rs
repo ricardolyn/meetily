@@ -28,8 +28,8 @@ mod mac {
     /// The device Meetily records from, by name; the default input device
     /// when no device has that name.
     fn find_input_device(name: &str) -> Result<ca::Device, String> {
-        let devices = ca::System::devices()
-            .map_err(|e| format!("Failed to list audio devices: {e:?}"))?;
+        let devices =
+            ca::System::devices().map_err(|e| format!("Failed to list audio devices: {e:?}"))?;
         for device in devices {
             if device.name().ok().map(|n| n.to_string()).as_deref() == Some(name) {
                 return Ok(device);
@@ -78,7 +78,10 @@ mod mac {
                 return MuteOutcome::AlreadyMuted;
             }
             return match device.set_prop(&volume_addr(), &0.0f32) {
-                Ok(()) => MuteOutcome::Muted(MuteRecord::Volume { device_uid, previous }),
+                Ok(()) => MuteOutcome::Muted(MuteRecord::Volume {
+                    device_uid,
+                    previous,
+                }),
                 Err(e) => MuteOutcome::Unsupported(format!(
                     "Failed to turn down microphone '{device_name}': {e:?}"
                 )),

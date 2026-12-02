@@ -91,11 +91,16 @@ mod tests {
     use super::*;
 
     fn property() -> MuteRecord {
-        MuteRecord::MuteProperty { device_uid: "BuiltInMicrophoneDevice".to_string() }
+        MuteRecord::MuteProperty {
+            device_uid: "BuiltInMicrophoneDevice".to_string(),
+        }
     }
 
     fn volume() -> MuteRecord {
-        MuteRecord::Volume { device_uid: "usb-mic-1".to_string(), previous: 0.62 }
+        MuteRecord::Volume {
+            device_uid: "usb-mic-1".to_string(),
+            previous: 0.62,
+        }
     }
 
     #[test]
@@ -148,11 +153,17 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let state = dir.path().join(STATE_FILE);
 
-        let err = persist_mute(MuteOutcome::Unsupported("no mute control".into()), dir.path());
+        let err = persist_mute(
+            MuteOutcome::Unsupported("no mute control".into()),
+            dir.path(),
+        );
         assert_eq!(err, Err("no mute control".to_string()));
         assert!(!state.exists());
 
-        assert_eq!(persist_mute(MuteOutcome::AlreadyMuted, dir.path()), Ok(None));
+        assert_eq!(
+            persist_mute(MuteOutcome::AlreadyMuted, dir.path()),
+            Ok(None)
+        );
         assert!(!state.exists());
 
         let not_a_dir = dir.path().join("file");

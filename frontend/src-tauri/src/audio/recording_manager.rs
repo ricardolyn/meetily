@@ -29,6 +29,8 @@ pub struct RecordingManager {
     recording_saver: RecordingSaver,
     device_monitor: Option<AudioDeviceMonitor>,
     device_event_receiver: Option<mpsc::UnboundedReceiver<DeviceEvent>>,
+    // Handed to the pipeline at the next start
+    interrupt_guard: Option<super::interrupt_guard::GuardTap>,
 }
 
 // SAFETY: RecordingManager contains types that we've marked as Send
@@ -49,6 +51,7 @@ impl RecordingManager {
             recording_saver: RecordingSaver::new(),
             device_monitor: Some(device_monitor),
             device_event_receiver: Some(device_event_receiver),
+            interrupt_guard: None,
         }
     }
 
@@ -117,6 +120,7 @@ impl RecordingManager {
             sys_name,
             sys_kind,
             system_device.is_some(),
+            self.interrupt_guard.take(),
         )?;
 
         // Give the pipeline a moment to fully initialize before starting streams
@@ -437,6 +441,11 @@ impl RecordingManager {
 
     /// Set the project root folder for this recording session.
     /// When None, the global default recordings folder is used.
+    /// Watch this recording for the user talking over others.
+    pub fn set_interrupt_guard(&mut self, tap: Option<super::interrupt_guard::GuardTap>) {
+        self.interrupt_guard = tap;
+    }
+
     pub fn set_project_folder(&mut self, folder: Option<std::path::PathBuf>) {
         self.recording_saver.set_project_folder(folder);
     }

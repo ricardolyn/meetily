@@ -746,6 +746,8 @@ pub struct AudioPipeline {
     mixer: ProfessionalAudioMixer,
     // Recording sender for pre-mixed audio
     recording_sender_for_mixed: Option<mpsc::UnboundedSender<AudioChunk>>,
+    // Watches for the user talking over others (None when off for this recording)
+    guard_tap: Option<super::interrupt_guard::GuardTap>,
 }
 
 impl AudioPipeline {
@@ -832,6 +834,7 @@ impl AudioPipeline {
             ring_buffer,
             mixer,
             recording_sender_for_mixed: None,  // Will be set by manager
+            guard_tap: None,  // Will be set by manager
         }
     }
 
@@ -922,6 +925,15 @@ impl AudioPipeline {
                                     &self.transcription_sender,
                                     &mut self.chunk_id_counter,
                                     "system",
+                                );
+                            }
+                            if let (Some(tap), Some(sys_vad)) =
+                                (&mut self.guard_tap, &self.vad_processor_system)
+                            {
+                                tap.on_window(
+                                    self.vad_processor_mic.is_speaking(),
+                                    sys_vad.is_speaking(),
+                                    &mic_window,
                                 );
                             }
 
@@ -1054,6 +1066,7 @@ impl AudioPipelineManager {
         system_device_name: String,
         system_device_kind: super::device_detection::InputDeviceKind,
         system_audio_enabled: bool,
+        guard_tap: Option<super::interrupt_guard::GuardTap>,
     ) -> Result<()> {
         // Log device information for adaptive buffering
         info!("🎙️ Starting pipeline with device info:");
@@ -1083,6 +1096,7 @@ impl AudioPipelineManager {
         // CRITICAL FIX: Connect recording sender to receive pre-mixed audio
         // This ensures both mic AND system audio are captured in recordings
         pipeline.recording_sender_for_mixed = recording_sender;
+        pipeline.guard_tap = guard_tap;
 
         let handle = tokio::spawn(async move {
             pipeline.run().await
