@@ -5,18 +5,35 @@ import { emit, listen } from '@tauri-apps/api/event';
 import { LiveNotesPanel } from '@/components/LiveNotes/LiveNotesPanel';
 import { CoachPanel } from '@/components/Coach/CoachPanel';
 import { CallStatusStrip } from '@/components/SidePanel/CallStatusStrip';
+import { TurnCoachPanel } from '@/components/TurnCoach/TurnCoachPanel';
 import { useLiveNotesContext } from '@/contexts/LiveNotesContext';
 import { useCoachContext } from '@/contexts/CoachContext';
+import { useTurnCoachContext } from '@/contexts/TurnCoachContext';
 import type { SidePanelState } from '@/hooks/useSidePanelWindow';
 
-type SidePanelTab = 'notes' | 'coach';
+type SidePanelTab = 'notes' | 'coach' | 'turns';
+
+/** Which tabs are on. */
+type TabsOn = Record<SidePanelTab, boolean>;
+
+const TAB_LABELS: Record<SidePanelTab, string> = {
+  notes: 'Live notes',
+  coach: 'Coach',
+  turns: 'Turn-taking',
+};
+
+/** Initial tab preference, most useful first. */
+const TAB_ORDER: SidePanelTab[] = ['coach', 'turns', 'notes'];
 
 interface Props {
   /** When true, runs inside the main window (state from context). */
   inline?: boolean;
 }
 
-/** The live side panel: a tab per feature that is on (Live notes, Coach). */
+/**
+ * The live side panel: a tab per feature that is on (Live notes, Coach,
+ * Turn-taking).
+ */
 export function SidePanel({ inline = false }: Props) {
   if (inline) return <InlineSidePanel />;
   return <FloatingSidePanel />;
@@ -25,17 +42,28 @@ export function SidePanel({ inline = false }: Props) {
 function InlineSidePanel() {
   const { enabledForMeeting: notesEnabled } = useLiveNotesContext();
   const { enabledForMeeting: coachEnabled } = useCoachContext();
-  const [tab, setTab] = useActiveTab(notesEnabled, coachEnabled);
-  const tabs = (
-    <PanelTabs notesOn={notesEnabled} coachOn={coachEnabled} active={tab} onChange={setTab} />
-  );
+  const { enabled: turnsEnabled, snapshot } = useTurnCoachContext();
+  const on: TabsOn = { notes: notesEnabled, coach: coachEnabled, turns: turnsEnabled };
+  const [tab, setTab] = useActiveTab(on);
+  const tabs = <PanelTabs on={on} active={tab} onChange={setTab} />;
 
-  return tab === 'coach' ? <CoachPanel inline tabs={tabs} /> : <LiveNotesPanel inline tabs={tabs} />;
+  if (tab === 'coach') return <CoachPanel inline tabs={tabs} />;
+  if (tab === 'turns') return <TurnCoachPanel tabs={tabs} snapshot={snapshot} />;
+  return <LiveNotesPanel inline tabs={tabs} />;
 }
 
 function FloatingSidePanel() {
-  const [state, setState] = useState<SidePanelState>({ notesEnabled: false, coachEnabled: false });
-  const [tab, setTab] = useActiveTab(state.notesEnabled, state.coachEnabled);
+  const [state, setState] = useState<SidePanelState>({
+    notesEnabled: false,
+    coachEnabled: false,
+    turnsEnabled: false,
+  });
+  const on: TabsOn = {
+    notes: state.notesEnabled,
+    coach: state.coachEnabled,
+    turns: state.turnsEnabled,
+  };
+  const [tab, setTab] = useActiveTab(on);
 
   useEffect(() => {
     let cancelled = false;
@@ -56,7 +84,7 @@ function FloatingSidePanel() {
     };
   }, []);
 
-  if (!state.notesEnabled && !state.coachEnabled) {
+  if (!on.notes && !on.coach && !on.turns) {
     return (
       <div className="flex h-full flex-col">
         <CallStatusStrip />
@@ -65,16 +93,9 @@ function FloatingSidePanel() {
     );
   }
 
-  const tabs = (
-    <PanelTabs
-      notesOn={state.notesEnabled}
-      coachOn={state.coachEnabled}
-      active={tab}
-      onChange={setTab}
-    />
-  );
+  const tabs = <PanelTabs on={on} active={tab} onChange={setTab} />;
 
-  // Both stay mounted: each keeps its last content from events while hidden.
+  // All stay mounted: each keeps its last content from events while hidden.
   return (
     <div className="flex h-full flex-col">
       <CallStatusStrip />
@@ -84,65 +105,56 @@ function FloatingSidePanel() {
       <div className="min-h-0 flex-1" hidden={tab !== 'coach'}>
         <CoachPanel tabs={tabs} />
       </div>
+      <div className="min-h-0 flex-1" hidden={tab !== 'turns'}>
+        <TurnCoachPanel tabs={tabs} />
+      </div>
     </div>
   );
 }
 
 /**
  * Which tab to show. Switches to a feature when it is turned on, and away
- * from one when it is turned off (Coach wins if both turn on together).
+ * from one when it is turned off.
  */
-function useActiveTab(
-  notesOn: boolean,
-  coachOn: boolean
-): [SidePanelTab, (tab: SidePanelTab) => void] {
-  const [tab, setTab] = useState<SidePanelTab>(coachOn ? 'coach' : 'notes');
-  const previous = useRef({ notesOn, coachOn });
+function useActiveTab(on: TabsOn): [SidePanelTab, (tab: SidePanelTab) => void] {
+  const [tab, setTab] = useState<SidePanelTab>(
+    () => TAB_ORDER.find(t => on[t]) ?? 'notes'
+  );
+  const previous = useRef(on);
+  const key = `${on.notes}${on.coach}${on.turns}`;
 
   useEffect(() => {
     const was = previous.current;
-    previous.current = { notesOn, coachOn };
-    if (coachOn && !was.coachOn) {
-      setTab('coach');
+    previous.current = on;
+    const turnedOn = TAB_ORDER.find(t => on[t] && !was[t]);
+    if (turnedOn) {
+      setTab(turnedOn);
       return;
     }
-    if (notesOn && !was.notesOn) {
-      setTab('notes');
-      return;
-    }
-    setTab(current => {
-      if (current === 'coach' && !coachOn && notesOn) return 'notes';
-      if (current === 'notes' && !notesOn && coachOn) return 'coach';
-      return current;
-    });
-  }, [notesOn, coachOn]);
+    setTab(current => (on[current] ? current : TAB_ORDER.find(t => on[t]) ?? current));
+    // `key` captures every change to `on`.
+  }, [key]);
 
   return [tab, setTab];
 }
 
 function PanelTabs({
-  notesOn,
-  coachOn,
+  on,
   active,
   onChange,
 }: {
-  notesOn: boolean;
-  coachOn: boolean;
+  on: TabsOn;
   active: SidePanelTab;
   onChange: (tab: SidePanelTab) => void;
 }) {
+  const shown = (['notes', 'coach', 'turns'] as const).filter(t => on[t]);
   return (
-    <div className="flex items-center gap-1">
-      {notesOn && (
-        <TabButton active={active === 'notes'} onClick={() => onChange('notes')}>
-          Live notes
+    <div className="flex items-center gap-1" role="tablist" aria-label="Live panels">
+      {shown.map(t => (
+        <TabButton key={t} active={active === t} onClick={() => onChange(t)}>
+          {TAB_LABELS[t]}
         </TabButton>
-      )}
-      {coachOn && (
-        <TabButton active={active === 'coach'} onClick={() => onChange('coach')}>
-          Coach
-        </TabButton>
-      )}
+      ))}
     </div>
   );
 }
@@ -159,10 +171,12 @@ function TabButton({
   return (
     <button
       type="button"
+      role="tab"
+      aria-selected={active}
       onClick={onClick}
       className={
-        'rounded-md px-2 py-0.5 text-sm font-medium transition-colors ' +
-        (active ? 'bg-white text-gray-900 shadow-sm' : 'text-gray-500 hover:text-gray-800')
+        'rounded-md px-2 py-0.5 text-sm font-medium transition-colors whitespace-nowrap ' +
+        (active ? 'bg-white text-gray-900 shadow-sm' : 'text-gray-600 hover:text-gray-800')
       }
     >
       {children}

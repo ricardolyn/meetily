@@ -30,6 +30,7 @@ import { InterruptGuardPill } from '@/components/RecordingControls/InterruptGuar
 import { CoachContextButton } from '@/components/RecordingControls/CoachContextButton';
 import { useCoach } from '@/hooks/useCoach';
 import { useCoachContext } from '@/contexts/CoachContext';
+import { useTurnCoachContext } from '@/contexts/TurnCoachContext';
 import { useSidePanelWindow } from '@/hooks/useSidePanelWindow';
 import { useHorizontalResize } from '@/hooks/useHorizontalResize';
 import { useTranscriptRecovery } from '@/hooks/useTranscriptRecovery';
@@ -92,10 +93,11 @@ export default function Home() {
   const { enabledForMeeting, panelMode } = useLiveNotesContext();
   const { enabledForMeeting: chatEnabledForMeeting } = useChatContext();
   const { enabledForMeeting: coachEnabledForMeeting } = useCoachContext();
+  const { enabled: turnCoachEnabled } = useTurnCoachContext();
   const showInlinePanel =
     recordingState.isRecording &&
     panelMode === 'inline' &&
-    (enabledForMeeting || coachEnabledForMeeting);
+    (enabledForMeeting || coachEnabledForMeeting || turnCoachEnabled);
   const showChatPanel = recordingState.isRecording && chatEnabledForMeeting;
   const { width: liveNotesWidth, handleProps, containerRef } = useHorizontalResize({
     storageKey: 'meetily.liveNotes.inlineWidth',

@@ -30,6 +30,7 @@ import { ProjectsProvider } from '@/contexts/ProjectsContext'
 import { LiveNotesProvider } from '@/contexts/LiveNotesContext'
 import { ChatProvider } from '@/contexts/ChatContext'
 import { CoachProvider } from '@/contexts/CoachContext'
+import { TurnCoachProvider } from '@/contexts/TurnCoachContext'
 import { isAudioExtension, getAudioFormatsDisplayList } from '@/constants/audioFormats'
 
 
@@ -78,7 +79,7 @@ export default function RootLayout({
   // The floating live-notes window loads /live-notes through this same
   // root layout. Skip the main app shell (sidebar, onboarding, listeners)
   // for that route so the window renders just its panel content.
-  const isStandaloneWindow = pathname === '/live-notes'
+  const isStandaloneWindow = pathname === '/live-notes' || pathname === '/guard-overlay'
 
   const [showOnboarding, setShowOnboarding] = useState(false)
   const [onboardingCompleted, setOnboardingCompleted] = useState(false)
@@ -271,6 +272,7 @@ export default function RootLayout({
                         <LiveNotesProvider>
                         <ChatProvider>
                         <CoachProvider>
+                        <TurnCoachProvider>
                         <TooltipProvider>
                           <RecordingPostProcessingProvider>
                             <ImportDialogProvider onOpen={handleOpenImportDialog}>
@@ -296,6 +298,7 @@ export default function RootLayout({
                             </ImportDialogProvider>
                           </RecordingPostProcessingProvider>
                         </TooltipProvider>
+                        </TurnCoachProvider>
                         </CoachProvider>
                         </ChatProvider>
                         </LiveNotesProvider>

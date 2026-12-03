@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Hand, MicOff } from 'lucide-react';
 import { toast } from 'sonner';
 import { interruptGuardService } from '@/services/interruptGuardService';
+import { useTurnCoachContext } from '@/contexts/TurnCoachContext';
 
 interface Props {
   /** True while a recording is active; pill is hidden otherwise. */
@@ -18,7 +19,7 @@ const FLASH_MS = 600;
  * Clicking while muted unmutes once; otherwise it turns the guard on/off.
  */
 export function InterruptGuardPill({ isRecording }: Props) {
-  const [enabled, setEnabled] = useState(true);
+  const { enabled, setEnabled } = useTurnCoachContext();
   const [muteAllowed, setMuteAllowed] = useState(true);
   const [device, setDevice] = useState('');
   const [count, setCount] = useState(0);
@@ -26,17 +27,6 @@ export function InterruptGuardPill({ isRecording }: Props) {
   const [flashing, setFlashing] = useState(false);
   const [announcement, setAnnouncement] = useState('');
   const flashTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-
-  // Push the remembered setting to the backend, even before a recording.
-  useEffect(() => {
-    interruptGuardService
-      .loadEnabled()
-      .then((value) => {
-        setEnabled(value);
-        return interruptGuardService.setEnabled(value);
-      })
-      .catch((error) => console.error('[InterruptGuard] Failed to load setting:', error));
-  }, []);
 
   useEffect(() => {
     const unlistenP = interruptGuardService.listen((event) => {
@@ -93,15 +83,11 @@ export function InterruptGuardPill({ isRecording }: Props) {
         .catch((error) => toast.error(`Couldn't unmute: ${error}`));
       return;
     }
-    const next = !enabled;
-    setEnabled(next);
-    interruptGuardService
-      .setEnabled(next)
-      .catch((error) => toast.error(`Couldn't change the interrupt guard: ${error}`));
+    setEnabled(!enabled);
   };
 
   const detail = muteAllowed
-    ? 'Nudges you when you talk over someone and mutes you after 2 seconds of it'
+    ? 'Coaches your turn-taking (see the Turn-taking tab), nudges you when you interrupt and mutes you if you keep talking over someone'
     : 'Nudge only: sound is coming from speakers, which the mic would pick up';
   const action = isMuted ? 'Click to unmute now.' : `Click to turn ${enabled ? 'off' : 'on'}.`;
   const title = `${detail}. ${action}${device ? ` Microphone: ${device}` : ''}`;

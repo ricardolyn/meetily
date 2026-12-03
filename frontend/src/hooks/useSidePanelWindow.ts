@@ -4,11 +4,13 @@ import { emit, listen } from '@tauri-apps/api/event';
 import { useRecordingState } from '@/contexts/RecordingStateContext';
 import { useLiveNotesContext } from '@/contexts/LiveNotesContext';
 import { useCoachContext } from '@/contexts/CoachContext';
+import { useTurnCoachContext } from '@/contexts/TurnCoachContext';
 
 /** Which side-panel tabs are on; sent to the floating window. */
 export interface SidePanelState {
   notesEnabled: boolean;
   coachEnabled: boolean;
+  turnsEnabled: boolean;
 }
 
 /**
@@ -26,18 +28,20 @@ export function useSidePanelWindow() {
     setPanelMode,
   } = useLiveNotesContext();
   const { enabledForMeeting: coachEnabled, latest: latestCoach } = useCoachContext();
+  const { enabled: turnsEnabled } = useTurnCoachContext();
 
   const syncFloating = useCallback(async () => {
-    const state: SidePanelState = { notesEnabled, coachEnabled };
+    const state: SidePanelState = { notesEnabled, coachEnabled, turnsEnabled };
     await emit('side-panel-state', state);
     if (latestNotes) await emit('live-notes-update', latestNotes);
     if (latestCoach) await emit('coach-update', latestCoach);
-  }, [notesEnabled, coachEnabled, latestNotes, latestCoach]);
+  }, [notesEnabled, coachEnabled, turnsEnabled, latestNotes, latestCoach]);
 
   const syncRef = useRef(syncFloating);
   syncRef.current = syncFloating;
 
-  const shouldShow = isRecording && panelMode === 'floating' && (notesEnabled || coachEnabled);
+  const shouldShow =
+    isRecording && panelMode === 'floating' && (notesEnabled || coachEnabled || turnsEnabled);
 
   // Driven through a Rust command so a single log trail lands in meetily.log
   // even when devtools is unavailable in release builds.
@@ -58,9 +62,9 @@ export function useSidePanelWindow() {
   }, [shouldShow]);
 
   useEffect(() => {
-    const state: SidePanelState = { notesEnabled, coachEnabled };
+    const state: SidePanelState = { notesEnabled, coachEnabled, turnsEnabled };
     void emit('side-panel-state', state).catch(() => {});
-  }, [notesEnabled, coachEnabled]);
+  }, [notesEnabled, coachEnabled, turnsEnabled]);
 
   useEffect(() => {
     let mounted = true;
