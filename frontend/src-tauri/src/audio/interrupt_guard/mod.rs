@@ -1,28 +1,77 @@
-// Interrupt guard: during a recording, nudges the user when they talk over
-// someone or jump in too fast, and mutes their microphone if they keep
-// talking over someone. The pipeline feeds `GuardTap` every mixing window;
-// decisions are carried out here, off the audio path.
+// Interrupt guard: during a recording, coaches the user on turn-taking,
+// nudges them when they talk over someone or jump in too fast, and mutes
+// their microphone if they keep talking over someone. The pipeline feeds
+// `GuardTap` every mixing window; decisions are carried out here, off the
+// audio path.
 
 mod cue;
 pub mod detector;
 mod mic_mute;
 mod mute_state;
+mod overlay;
+pub mod turn_coach;
 
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, LazyLock, Mutex};
 
 use log::{error, info, warn};
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Emitter, Manager, Runtime};
 use tokio::sync::mpsc;
 
 use cue::Cue;
-use detector::{rms, GuardDecision, InterruptGuard, NudgeKind, WindowInput};
+use detector::{rms, GuardConfig, GuardDecision, InterruptGuard, Nudge, NudgeKind, WindowInput};
 use mute_state::{MuteOutcome, MuteRecord, RestoreOutcome};
+use turn_coach::{CoachConfig, CoachSnapshot, TurnCoach};
 
-/// Event the frontend listens to.
+/// Guard events (nudges, mute state) the frontend listens to.
 pub const EVENT: &str = "interrupt-guard";
+/// Coaching snapshots, a few per second during a recording.
+pub const COACH_EVENT: &str = "turn-coach";
+
+/// Send a coaching snapshot every this many windows (50 ms each).
+const SNAPSHOT_EVERY: u32 = 10;
+
+/// The user's settings (Settings ▸ Recording ▸ Interrupt guard).
+#[derive(Debug, Clone, Copy, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct GuardSettings {
+    /// Mute the mic at all (off: nudges and coaching only).
+    pub mute: bool,
+    #[serde(flatten)]
+    pub guard: GuardConfig,
+    #[serde(flatten)]
+    pub coach: CoachConfig,
+    /// Play a sound on nudges and listen mode.
+    pub sound_nudge: bool,
+    /// Play a sound when muted and unmuted.
+    pub sound_mute: bool,
+    /// Show the big alert in the middle of the screen.
+    pub centre_alert: bool,
+}
+
+impl Default for GuardSettings {
+    fn default() -> Self {
+        Self {
+            mute: true,
+            guard: GuardConfig::default(),
+            coach: CoachConfig::default(),
+            sound_nudge: true,
+            sound_mute: true,
+            centre_alert: true,
+        }
+    }
+}
+
+static SETTINGS: LazyLock<Mutex<GuardSettings>> =
+    LazyLock::new(|| Mutex::new(GuardSettings::default()));
+
+fn settings() -> GuardSettings {
+    *SETTINGS
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
+}
 
 /// The user's on/off switch; read by the pipeline every window.
 static ENABLED: AtomicBool = AtomicBool::new(true);
@@ -38,22 +87,47 @@ static ACTIVE: Mutex<Option<MuteRecord>> = Mutex::new(None);
 #[derive(Debug, Clone, Serialize)]
 #[serde(tag = "type", rename_all = "snake_case")]
 enum GuardEvent {
-    Started { mute_allowed: bool, device: String },
-    Nudge { kind: NudgeKind, count: u32 },
-    Muted { count: u32 },
+    Started {
+        mute_allowed: bool,
+        device: String,
+    },
+    Nudge {
+        kind: NudgeKind,
+        ms: u32,
+        recent: u32,
+        count: u32,
+    },
+    ListenMode {
+        on: bool,
+    },
+    Muted {
+        count: u32,
+    },
     Unmuted,
-    MuteFailed { message: String },
-    RestoreFailed { message: String },
+    MuteFailed {
+        message: String,
+    },
+    RestoreFailed {
+        message: String,
+    },
 }
 
-/// The pipeline's end of the guard: judges each window and forwards
-/// decisions (with the running interruption count) to the session task.
+/// What the pipeline hands to the session task.
+enum TapMessage {
+    Decision(GuardDecision, u32),
+    Snapshot(CoachSnapshot),
+}
+
+/// The pipeline's end of the guard: judges each window, keeps the coach up
+/// to date, and forwards decisions and snapshots to the session task.
 pub struct GuardTap {
     guard: InterruptGuard,
-    decisions: mpsc::UnboundedSender<(GuardDecision, u32)>,
+    coach: TurnCoach,
+    messages: mpsc::UnboundedSender<TapMessage>,
     /// Set by the session task when the mic turns out to be unmutable.
     mute_unavailable: Arc<AtomicBool>,
     muting_given_up: bool,
+    windows: u32,
 }
 
 impl GuardTap {
@@ -62,30 +136,41 @@ impl GuardTap {
         if !self.muting_given_up && self.mute_unavailable.load(Ordering::SeqCst) {
             self.muting_given_up = true;
             self.guard.mute_unavailable();
+            self.coach.set_mute_allowed(false);
         }
+        let decisions = self.judge(me_vad, others_vad, mic_window);
+        // The coach runs even with the guard switched off.
+        self.coach.on_window(me_vad, others_vad, &decisions);
+        for decision in &decisions {
+            self.send(TapMessage::Decision(*decision, self.guard.interruptions()));
+        }
+        self.windows += 1;
+        if !decisions.is_empty() || self.windows % SNAPSHOT_EVERY == 0 {
+            self.send(TapMessage::Snapshot(self.coach.snapshot()));
+        }
+    }
+
+    fn judge(&mut self, me_vad: bool, others_vad: bool, mic_window: &[f32]) -> Vec<GuardDecision> {
         if UNMUTE_REQUESTED.swap(false, Ordering::SeqCst) {
-            // Already unmuted by the command; only the detector needs to know.
-            let _ = self.guard.reset();
+            // Already unmuted by the command; the detector and coach catch up.
+            if self.guard.reset().is_some() {
+                return vec![GuardDecision::Unmute];
+            }
         }
         if !ENABLED.load(Ordering::Relaxed) {
-            if let Some(decision) = self.guard.reset() {
-                self.send(decision);
-            }
-            return;
+            return self.guard.reset().into_iter().collect();
         }
         let input = WindowInput {
             me_vad,
             others_vad,
             mic_rms: rms(mic_window),
         };
-        for decision in self.guard.on_window(input) {
-            self.send(decision);
-        }
+        self.guard.on_window(input)
     }
 
-    fn send(&self, decision: GuardDecision) {
+    fn send(&self, message: TapMessage) {
         // The receiver only goes away when the app is shutting down.
-        let _ = self.decisions.send((decision, self.guard.interruptions()));
+        let _ = self.messages.send(message);
     }
 }
 
@@ -100,15 +185,22 @@ pub fn start_session<R: Runtime>(
         info!("Interrupt guard off for this recording: no system audio captured");
         return None;
     }
-    let mute_allowed = !mic_mute::output_is_loudspeaker();
+    let config = settings();
+    let on_speakers = mic_mute::output_is_loudspeaker();
+    let mute_allowed = config.mute && !on_speakers;
     SESSION_LIVE.store(true, Ordering::SeqCst);
+    if config.centre_alert {
+        overlay::open(&app);
+    }
     info!(
         "Interrupt guard ready (mic '{}', {})",
         mic_device_name,
         if mute_allowed {
             "nudge then mute"
-        } else {
+        } else if on_speakers {
             "nudge only: output is a loudspeaker"
+        } else {
+            "nudge only: muting is off in settings"
         }
     );
     emit(
@@ -119,23 +211,30 @@ pub fn start_session<R: Runtime>(
         },
     );
 
-    let (tx, mut rx) = mpsc::unbounded_channel::<(GuardDecision, u32)>();
+    let (tx, mut rx) = mpsc::unbounded_channel::<TapMessage>();
     let mute_unavailable = Arc::new(AtomicBool::new(false));
     let unavailable = Arc::clone(&mute_unavailable);
     tauri::async_runtime::spawn(async move {
-        while let Some((decision, count)) = rx.recv().await {
-            match decision {
-                GuardDecision::Nudge(kind) => nudge(&app, kind, count),
-                GuardDecision::Mute => mute(&app, &mic_device_name, count, &unavailable),
-                GuardDecision::Unmute => unmute_now(&app),
+        while let Some(message) = rx.recv().await {
+            match message {
+                TapMessage::Decision(decision, count) => {
+                    on_decision(&app, &mic_device_name, decision, count, &unavailable);
+                }
+                TapMessage::Snapshot(snapshot) => {
+                    if let Err(e) = app.emit(COACH_EVENT, snapshot) {
+                        warn!("Interrupt guard: failed to emit coaching: {e}");
+                    }
+                }
             }
         }
     });
     Some(GuardTap {
-        guard: InterruptGuard::new(mute_allowed),
-        decisions: tx,
+        guard: InterruptGuard::new(mute_allowed, config.guard),
+        coach: TurnCoach::new(config.coach, mute_allowed),
+        messages: tx,
         mute_unavailable,
         muting_given_up: false,
+        windows: 0,
     })
 }
 
@@ -143,6 +242,7 @@ pub fn start_session<R: Runtime>(
 /// it. Safe to call more than once.
 pub fn end_session<R: Runtime>(app: &AppHandle<R>) {
     SESSION_LIVE.store(false, Ordering::SeqCst);
+    overlay::close(app);
     unmute_now(app);
 }
 
@@ -156,7 +256,9 @@ fn unmute_now<R: Runtime>(app: &AppHandle<R>) {
                 Ok(dir) => clear_state(&dir),
                 Err(e) => error!("Interrupt guard: {e}"),
             }
-            cue::play(Cue::Unmuted);
+            if settings().sound_mute {
+                cue::play(Cue::Unmuted);
+            }
             emit(app, GuardEvent::Unmuted);
         }
         RestoreOutcome::Failed(message) => {
@@ -204,6 +306,16 @@ pub fn set_interrupt_guard_enabled<R: Runtime>(app: AppHandle<R>, enabled: bool)
     }
 }
 
+/// Store the user's settings. Thresholds apply from the next recording;
+/// sounds right away.
+#[tauri::command]
+pub fn set_interrupt_guard_settings(settings: GuardSettings) {
+    info!("Interrupt guard settings: {settings:?}");
+    *SETTINGS
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner) = settings;
+}
+
 /// Unmute right away without turning the guard off (the user clicked the
 /// muted pill).
 #[tauri::command]
@@ -213,13 +325,48 @@ pub fn interrupt_guard_unmute_now<R: Runtime>(app: AppHandle<R>) {
     unmute_now(&app);
 }
 
-fn nudge<R: Runtime>(app: &AppHandle<R>, kind: NudgeKind, count: u32) {
+fn on_decision<R: Runtime>(
+    app: &AppHandle<R>,
+    device: &str,
+    decision: GuardDecision,
+    count: u32,
+    unavailable: &AtomicBool,
+) {
+    match decision {
+        GuardDecision::Nudge(nudge_info) => nudge(app, nudge_info, count),
+        GuardDecision::Mute => mute(app, device, count, unavailable),
+        GuardDecision::Unmute => unmute_now(app),
+        GuardDecision::ListenMode(on) => {
+            if on && settings().sound_nudge && SESSION_LIVE.load(Ordering::SeqCst) {
+                cue::play(Cue::ListenMode);
+            }
+            emit(app, GuardEvent::ListenMode { on });
+        }
+    }
+}
+
+fn nudge<R: Runtime>(app: &AppHandle<R>, nudge: Nudge, count: u32) {
     // Windows flushed after a stop can still produce nudges; stay quiet.
     if !SESSION_LIVE.load(Ordering::SeqCst) {
         return;
     }
-    cue::play(Cue::Nudge);
-    emit(app, GuardEvent::Nudge { kind, count });
+    if settings().sound_nudge {
+        match nudge.kind {
+            NudgeKind::Overlap => cue::play(Cue::TalkedOver),
+            NudgeKind::QuickJumpIn => cue::play(Cue::JumpedIn),
+            // Follow-ups explain a talk-over that already beeped.
+            NudgeKind::CutOff | NudgeKind::Interjection => {}
+        }
+    }
+    emit(
+        app,
+        GuardEvent::Nudge {
+            kind: nudge.kind,
+            ms: nudge.ms,
+            recent: nudge.recent,
+            count,
+        },
+    );
 }
 
 /// Mute the mic. If that can't be done safely, tell the user once and
@@ -244,7 +391,9 @@ fn mute<R: Runtime>(app: &AppHandle<R>, device: &str, count: u32, unavailable: &
                 return;
             }
             info!("Interrupt guard: muted '{device}'");
-            cue::play(Cue::Muted);
+            if settings().sound_mute {
+                cue::play(Cue::Muted);
+            }
             emit(app, GuardEvent::Muted { count });
         }
         Ok(None) => info!("Interrupt guard: '{device}' was already muted; left alone"),

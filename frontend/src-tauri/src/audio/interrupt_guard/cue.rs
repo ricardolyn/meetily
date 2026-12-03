@@ -4,8 +4,12 @@
 /// What to tell the user by ear.
 #[derive(Debug, Clone, Copy)]
 pub enum Cue {
-    /// "Let them finish": talking over someone or jumping in.
-    Nudge,
+    /// Talking over someone.
+    TalkedOver,
+    /// Starting too soon after they stopped.
+    JumpedIn,
+    /// Repeated interruptions: listen mode started.
+    ListenMode,
     /// The mic was just muted.
     Muted,
     /// The mic is live again.
@@ -15,7 +19,9 @@ pub enum Cue {
 #[cfg(target_os = "macos")]
 pub fn play(cue: Cue) {
     let sound = match cue {
-        Cue::Nudge => "Tink",
+        Cue::TalkedOver => "Tink",
+        Cue::JumpedIn => "Morse",
+        Cue::ListenMode => "Sosumi",
         Cue::Muted => "Funk",
         Cue::Unmuted => "Pop",
     };

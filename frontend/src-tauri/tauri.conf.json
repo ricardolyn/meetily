@@ -57,7 +57,8 @@
                     "description": "Main window capability with file system and media access",
                     "windows": [
                         "main",
-                        "live-notes"
+                        "live-notes",
+                        "guard-overlay"
                     ],
                     "permissions": [
                         "fs:default",

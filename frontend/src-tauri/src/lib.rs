@@ -720,6 +720,7 @@ pub fn run() {
             coach::api_coach_suggest,
             audio::interrupt_guard::set_interrupt_guard_enabled,
             audio::interrupt_guard::interrupt_guard_unmute_now,
+            audio::interrupt_guard::set_interrupt_guard_settings,
             api::open_meeting_folder,
             api::test_backend_connection,
             api::debug_backend_connection,
