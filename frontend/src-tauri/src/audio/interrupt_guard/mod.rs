@@ -146,7 +146,8 @@ impl GuardTap {
         }
         self.windows += 1;
         if !decisions.is_empty() || self.windows % SNAPSHOT_EVERY == 0 {
-            self.send(TapMessage::Snapshot(self.coach.snapshot()));
+            let snapshot = self.coach.snapshot();
+            self.send(TapMessage::Snapshot(snapshot));
         }
     }
 
