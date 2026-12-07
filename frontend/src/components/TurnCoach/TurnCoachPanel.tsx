@@ -61,12 +61,6 @@ function SnapshotView({ s }: { s: CoachSnapshot }) {
       <LiveLine s={s} />
       <TalkShare s={s} />
       <Counts s={s} />
-      {!s.muteAllowed && (
-        <p className="text-xs text-gray-600">
-          Not muting this call: sound is on speakers (or muting is off). Use headphones so the
-          guard can mute you.
-        </p>
-      )}
       <History s={s} />
     </>
   );

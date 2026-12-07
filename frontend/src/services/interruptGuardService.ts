@@ -50,7 +50,8 @@ export interface GuardSettings {
 }
 
 export const DEFAULT_GUARD_SETTINGS: GuardSettings = {
-  mute: true,
+  // Alerts only by default: the user mutes themselves.
+  mute: false,
   muteAfterMs: 1000,
   listenMode: true,
   listenAfter: 3,

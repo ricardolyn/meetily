@@ -54,9 +54,9 @@ export function InterruptGuardSettings() {
       <header>
         <h3 className="text-base font-semibold">Interrupt guard & turn-taking coach</h3>
         <p className="mt-1 text-sm text-gray-600">
-          During a recording, coaches you to let others finish: nudges when you talk over someone,
-          jump in or comment over them, and mutes your mic if you keep talking over them. Needs
-          headphones to mute. Timing changes apply from the next recording.
+          During a recording, coaches you to let others finish: alerts you when you talk over
+          someone, jump in or comment over them. Muting your mic automatically is optional (off by
+          default) and needs headphones. Timing changes apply from the next recording.
         </p>
       </header>
 

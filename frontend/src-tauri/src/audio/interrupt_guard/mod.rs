@@ -54,7 +54,8 @@ pub struct GuardSettings {
 impl Default for GuardSettings {
     fn default() -> Self {
         Self {
-            mute: true,
+            // Alerts only by default: the user mutes themselves.
+            mute: false,
             guard: GuardConfig::default(),
             coach: CoachConfig::default(),
             sound_nudge: true,

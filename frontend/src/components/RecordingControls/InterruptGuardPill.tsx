@@ -88,7 +88,7 @@ export function InterruptGuardPill({ isRecording }: Props) {
 
   const detail = muteAllowed
     ? 'Coaches your turn-taking (see the Turn-taking tab), nudges you when you interrupt and mutes you if you keep talking over someone'
-    : 'Nudge only: sound is coming from speakers, which the mic would pick up';
+    : 'Coaches your turn-taking and alerts you when you interrupt (muting is off in Settings)';
   const action = isMuted ? 'Click to unmute now.' : `Click to turn ${enabled ? 'off' : 'on'}.`;
   const title = `${detail}. ${action}${device ? ` Microphone: ${device}` : ''}`;
 
@@ -112,7 +112,6 @@ export function InterruptGuardPill({ isRecording }: Props) {
         )}
         <span>Let others talk</span>
         {isMuted && <span>· muted, click to unmute</span>}
-        {enabled && !isMuted && !muteAllowed && <span>· no headphones</span>}
         {count > 0 && (
           <span
             className={`rounded-full px-1.5 text-xs leading-4 ${isMuted ? 'bg-white/20' : 'bg-red-100 text-red-700'}`}

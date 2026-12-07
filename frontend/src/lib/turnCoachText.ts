@@ -68,7 +68,7 @@ export function tipMessage(tip: Tip): TipMessage {
     case 'listen_mode':
       return {
         title: `Listen mode · ${clock(tip.left_ms)}`,
-        detail: 'Too many interruptions. Let them finish: talking over them now mutes you at once.',
+        detail: 'Too many interruptions in a row. Let them finish before you speak.',
         tone: 'red',
       };
     case 'talked_over':
