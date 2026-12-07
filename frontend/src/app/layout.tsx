@@ -70,6 +70,9 @@ function ConditionalImportDialog({
 
 // export { metadata } from './metadata'
 
+/** Routes shown in their own windows, without the main app shell. */
+const STANDALONE_ROUTES = ['/live-notes', '/guard-overlay']
+
 export default function RootLayout({
   children,
 }: {
@@ -79,7 +82,10 @@ export default function RootLayout({
   // The floating live-notes window loads /live-notes through this same
   // root layout. Skip the main app shell (sidebar, onboarding, listeners)
   // for that route so the window renders just its panel content.
-  const isStandaloneWindow = pathname === '/live-notes' || pathname === '/guard-overlay'
+  // Windows load these routes as e.g. /guard-overlay.html, so compare without
+  // the .html suffix or a trailing slash.
+  const route = (pathname ?? '').replace(/\.html$/, '').replace(/\/$/, '')
+  const isStandaloneWindow = STANDALONE_ROUTES.includes(route)
 
   const [showOnboarding, setShowOnboarding] = useState(false)
   const [onboardingCompleted, setOnboardingCompleted] = useState(false)

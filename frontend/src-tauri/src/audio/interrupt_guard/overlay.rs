@@ -1,7 +1,9 @@
-// The big alert in the middle of the screen: a transparent, click-through,
-// always-on-top window that shows the `/guard-overlay` page. It stays open
-// for the whole recording and draws nothing until there is an alert, so
-// showing an alert never steals focus from the call app.
+// The big alert in the middle of the screen: a transparent, always-on-top
+// window that shows the `/guard-overlay` page. It stays open for the whole
+// recording and draws nothing until there is an alert, so showing an alert
+// never steals focus from the call app. Clicks pass through it except while
+// an alert is showing (the page toggles that), when it can be dragged and
+// dismissed.
 
 use log::{info, warn};
 use tauri::{AppHandle, Manager, Runtime, WebviewUrl, WebviewWindowBuilder};
@@ -27,6 +29,9 @@ pub fn open<R: Runtime>(app: &AppHandle<R>) {
         .skip_taskbar(true)
         .resizable(false)
         .focused(false)
+        // The first click on X / Unmute must work even though the call app
+        // has focus, not just focus this window.
+        .accept_first_mouse(true)
         .build();
     match built {
         Ok(window) => {
