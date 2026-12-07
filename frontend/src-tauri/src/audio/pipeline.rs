@@ -680,6 +680,26 @@ impl AudioCapture {
 /// Run VAD on one channel's window and forward each speech segment to the
 /// transcription queue with the channel's DeviceType preserved. Pulled out of
 /// the main loop so mic and system are processed by symmetric code.
+/// Feed the interrupt guard one step per 30 ms VAD frame of this mixing
+/// window, so its timing is real time whatever the window size. The two
+/// channels can differ by a frame (resampler buffering); the shorter one
+/// repeats its last state.
+fn feed_guard(
+    tap: &mut super::interrupt_guard::GuardTap,
+    mic_frames: &[bool],
+    sys_frames: &[bool],
+    mic_window: &[f32],
+) {
+    let frames = mic_frames.len().max(sys_frames.len());
+    for i in 0..frames {
+        let me = mic_frames.get(i).or(mic_frames.last()).copied().unwrap_or(false);
+        let others = sys_frames.get(i).or(sys_frames.last()).copied().unwrap_or(false);
+        let from = i * mic_window.len() / frames;
+        let to = (i + 1) * mic_window.len() / frames;
+        tap.on_window(me, others, &mic_window[from..to], ContinuousVadProcessor::FRAME_MS);
+    }
+}
+
 fn run_vad_for_channel(
     vad: &mut ContinuousVadProcessor,
     samples: &[f32],
@@ -930,9 +950,10 @@ impl AudioPipeline {
                             if let (Some(tap), Some(sys_vad)) =
                                 (&mut self.guard_tap, &self.vad_processor_system)
                             {
-                                tap.on_window(
-                                    self.vad_processor_mic.is_speaking(),
-                                    sys_vad.is_speaking(),
+                                feed_guard(
+                                    tap,
+                                    self.vad_processor_mic.frame_states(),
+                                    sys_vad.frame_states(),
                                     &mic_window,
                                 );
                             }

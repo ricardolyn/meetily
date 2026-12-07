@@ -26,6 +26,8 @@ pub struct ContinuousVadProcessor {
     speech_start_sample: usize,
     // State tracking for smart logging
     last_logged_state: bool,
+    /// Speech state after each 30 ms frame of the last `process_audio` call.
+    frame_states: Vec<bool>,
 }
 
 impl ContinuousVadProcessor {
@@ -79,6 +81,7 @@ impl ContinuousVadProcessor {
             speech_start_sample: 0,
             // Initialize state tracking
             last_logged_state: false,
+            frame_states: Vec::new(),
         })
     }
 
@@ -87,6 +90,15 @@ impl ContinuousVadProcessor {
     pub fn is_speaking(&self) -> bool {
         self.in_speech
     }
+
+    /// Speech state after each 30 ms frame processed by the last
+    /// `process_audio` call, oldest first.
+    pub fn frame_states(&self) -> &[bool] {
+        &self.frame_states
+    }
+
+    /// Length of one VAD frame.
+    pub const FRAME_MS: u64 = 30;
 
     /// Process incoming audio samples and return any complete speech segments
     /// Handles resampling from input sample rate to 16kHz for VAD processing
@@ -100,11 +112,13 @@ impl ContinuousVadProcessor {
 
         self.buffer.extend_from_slice(&resampled_audio);
         let mut completed_segments = Vec::new();
+        self.frame_states.clear();
 
         // Process complete 30ms chunks (480 samples at 16kHz)
         while self.buffer.len() >= self.chunk_size {
             let chunk: Vec<f32> = self.buffer.drain(..self.chunk_size).collect();
             self.process_chunk(&chunk)?;
+            self.frame_states.push(self.in_speech);
 
             // Extract any completed speech segments
             while let Some(segment) = self.speech_segments.pop_front() {

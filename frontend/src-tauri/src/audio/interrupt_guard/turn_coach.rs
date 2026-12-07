@@ -95,7 +95,6 @@ pub struct CoachSnapshot {
     pub events: Vec<CoachEvent>,
 }
 
-const WINDOW: u64 = super::detector::WINDOW_MS as u64;
 /// The VADs keep reporting speech this long after real silence.
 const HANGOVER_MS: u64 = 400;
 /// Them talking this long takes the floor back from you.
@@ -124,6 +123,8 @@ pub struct TurnCoach {
     config: CoachConfig,
     mute_allowed: bool,
     now: u64,
+    /// Length of the current step, in ms.
+    step: u64,
     speaking: Speaking,
     speaking_since: u64,
     your_talk_ms: u64,
@@ -153,6 +154,7 @@ impl TurnCoach {
             config,
             mute_allowed,
             now: 0,
+            step: 0,
             speaking: Speaking::Nobody,
             speaking_since: 0,
             your_talk_ms: 0,
@@ -176,15 +178,16 @@ impl TurnCoach {
         }
     }
 
-    /// One pipeline window: both VADs and the guard's decisions for it.
-    pub fn on_window(&mut self, me: bool, them: bool, decisions: &[GuardDecision]) {
+    /// One step (a VAD frame of `ms`): both VADs and the guard's decisions.
+    pub fn on_window(&mut self, me: bool, them: bool, decisions: &[GuardDecision], ms: u64) {
+        self.step = ms;
         for decision in decisions {
             self.on_decision(*decision);
         }
         self.track_speaking(me, them);
         self.track_them(them);
         self.track_me(me, them);
-        self.now += WINDOW;
+        self.now += self.step;
     }
 
     pub fn set_mute_allowed(&mut self, allowed: bool) {
@@ -301,16 +304,16 @@ impl TurnCoach {
             self.speaking_since = self.now;
         }
         if me {
-            self.your_talk_ms += WINDOW;
+            self.your_talk_ms += self.step;
         }
         if them {
-            self.their_talk_ms += WINDOW;
+            self.their_talk_ms += self.step;
         }
     }
 
     fn track_them(&mut self, them: bool) {
         if them {
-            self.them_run_ms += WINDOW;
+            self.them_run_ms += self.step;
             if self.them_run_ms >= FLOOR_TAKEN_MS {
                 self.floor_start = None;
             }
@@ -325,14 +328,14 @@ impl TurnCoach {
 
     fn track_me(&mut self, me: bool, them: bool) {
         if !me {
-            self.me_quiet_ms += WINDOW;
+            self.me_quiet_ms += self.step;
             return;
         }
         if self.me_quiet_ms >= ME_GAP_MS && !them && self.waited_after_their_turn() {
             self.nice_at = Some(self.now);
         }
         self.me_quiet_ms = 0;
-        self.last_me_end = Some(self.now + WINDOW);
+        self.last_me_end = Some(self.now + self.step);
         if self.floor_start.is_none() {
             self.floor_start = Some(self.now);
         }
@@ -406,12 +409,12 @@ mod tests {
 
     fn feed(c: &mut TurnCoach, me: bool, them: bool, n: usize) {
         for _ in 0..n {
-            c.on_window(me, them, &[]);
+            c.on_window(me, them, &[], 50);
         }
     }
 
     fn decide(c: &mut TurnCoach, decision: GuardDecision) {
-        c.on_window(false, false, &[decision]);
+        c.on_window(false, false, &[decision], 50);
     }
 
     fn nudge(kind: NudgeKind, ms: u32, recent: u32) -> GuardDecision {

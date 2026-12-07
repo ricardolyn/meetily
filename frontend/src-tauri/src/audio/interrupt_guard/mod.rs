@@ -30,8 +30,8 @@ pub const EVENT: &str = "interrupt-guard";
 /// Coaching snapshots, a few per second during a recording.
 pub const COACH_EVENT: &str = "turn-coach";
 
-/// Send a coaching snapshot every this many windows (50 ms each).
-const SNAPSHOT_EVERY: u32 = 10;
+/// Send a coaching snapshot at least this often.
+const SNAPSHOT_EVERY_MS: u64 = 500;
 
 /// The user's settings (Settings ▸ Recording ▸ Interrupt guard).
 #[derive(Debug, Clone, Copy, Deserialize)]
@@ -127,31 +127,39 @@ pub struct GuardTap {
     /// Set by the session task when the mic turns out to be unmutable.
     mute_unavailable: Arc<AtomicBool>,
     muting_given_up: bool,
-    windows: u32,
+    ms_since_snapshot: u64,
 }
 
 impl GuardTap {
-    /// Feed one mixing window: both channels' VAD state and the mic samples.
-    pub fn on_window(&mut self, me_vad: bool, others_vad: bool, mic_window: &[f32]) {
+    /// Feed one step of `ms` (a VAD frame): both channels' VAD state and the
+    /// mic samples for it.
+    pub fn on_window(&mut self, me_vad: bool, others_vad: bool, mic_window: &[f32], ms: u64) {
         if !self.muting_given_up && self.mute_unavailable.load(Ordering::SeqCst) {
             self.muting_given_up = true;
             self.guard.mute_unavailable();
             self.coach.set_mute_allowed(false);
         }
-        let decisions = self.judge(me_vad, others_vad, mic_window);
+        let decisions = self.judge(me_vad, others_vad, mic_window, ms);
         // The coach runs even with the guard switched off.
-        self.coach.on_window(me_vad, others_vad, &decisions);
+        self.coach.on_window(me_vad, others_vad, &decisions, ms);
         for decision in &decisions {
             self.send(TapMessage::Decision(*decision, self.guard.interruptions()));
         }
-        self.windows += 1;
-        if !decisions.is_empty() || self.windows % SNAPSHOT_EVERY == 0 {
+        self.ms_since_snapshot += ms;
+        if !decisions.is_empty() || self.ms_since_snapshot >= SNAPSHOT_EVERY_MS {
+            self.ms_since_snapshot = 0;
             let snapshot = self.coach.snapshot();
             self.send(TapMessage::Snapshot(snapshot));
         }
     }
 
-    fn judge(&mut self, me_vad: bool, others_vad: bool, mic_window: &[f32]) -> Vec<GuardDecision> {
+    fn judge(
+        &mut self,
+        me_vad: bool,
+        others_vad: bool,
+        mic_window: &[f32],
+        ms: u64,
+    ) -> Vec<GuardDecision> {
         if UNMUTE_REQUESTED.swap(false, Ordering::SeqCst) {
             // Already unmuted by the command; the detector and coach catch up.
             if self.guard.reset().is_some() {
@@ -165,6 +173,7 @@ impl GuardTap {
             me_vad,
             others_vad,
             mic_rms: rms(mic_window),
+            ms,
         };
         self.guard.on_window(input)
     }
@@ -235,7 +244,7 @@ pub fn start_session<R: Runtime>(
         messages: tx,
         mute_unavailable,
         muting_given_up: false,
-        windows: 0,
+        ms_since_snapshot: 0,
     })
 }
 

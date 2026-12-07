@@ -5,9 +5,6 @@
 // HANGOVER_MS after real silence; every "others stopped" time is corrected
 // for that, so the thresholds below are real time.
 
-/// Length of one pipeline mixing window, in ms.
-pub const WINDOW_MS: u32 = 50;
-
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize)]
 #[serde(rename_all = "snake_case")]
 pub enum NudgeKind {
@@ -47,6 +44,8 @@ pub struct WindowInput {
     pub me_vad: bool,
     pub others_vad: bool,
     pub mic_rms: f32,
+    /// How much audio this step covers.
+    pub ms: u64,
 }
 
 /// The VADs keep reporting speech this long after real silence.
@@ -66,8 +65,6 @@ const MIC_FLOOR_RMS: f32 = 0.0178;
 const ESCALATION_WINDOW_MS: u64 = 300_000;
 /// How long listen mode lasts.
 const LISTEN_MODE_MS: u64 = 60_000;
-
-const WINDOW: u64 = WINDOW_MS as u64;
 
 /// Where the user's current utterance stands. Each utterance yields at
 /// most one counted interruption.
@@ -112,8 +109,10 @@ impl Default for GuardConfig {
 pub struct InterruptGuard {
     mute_allowed: bool,
     config: GuardConfig,
-    /// Start time of the current window, in ms of audio.
+    /// Start time of the current step, in ms of audio.
     now: u64,
+    /// Length of the current step (a VAD frame), in ms.
+    step: u64,
     utterance: Utterance,
     me_quiet_ms: u64,
     others_was_speaking: bool,
@@ -135,6 +134,7 @@ impl InterruptGuard {
             mute_allowed,
             config,
             now: 0,
+            step: 0,
             utterance: Utterance::Idle,
             me_quiet_ms: MIC_GAP_MS,
             others_was_speaking: false,
@@ -149,6 +149,7 @@ impl InterruptGuard {
 
     /// Process one window and return what should happen now.
     pub fn on_window(&mut self, input: WindowInput) -> Vec<GuardDecision> {
+        self.step = input.ms;
         let others_fell = self.others_was_speaking && !input.others_vad;
         self.track_others(input.others_vad, others_fell);
 
@@ -164,7 +165,7 @@ impl InterruptGuard {
             let loud = input.me_vad && input.mic_rms >= MIC_FLOOR_RMS;
             self.judge_utterance(loud, input.others_vad, &mut out);
         }
-        self.now += WINDOW;
+        self.now += self.step;
         out
     }
 
@@ -210,13 +211,13 @@ impl InterruptGuard {
         self.others_quiet_ms = if others_vad {
             0
         } else {
-            self.others_quiet_ms + WINDOW
+            self.others_quiet_ms + self.step
         };
         self.others_was_speaking = others_vad;
     }
 
     fn while_muted(&mut self) -> Option<GuardDecision> {
-        let muted_ms = self.muted_ms.map_or(WINDOW, |ms| ms + WINDOW);
+        let muted_ms = self.muted_ms.map_or(self.step, |ms| ms + self.step);
         self.muted_ms = Some(muted_ms);
         let others_done = self.others_quiet_ms >= UNMUTE_SILENCE_MS - HANGOVER_MS;
         if !others_done && muted_ms < MAX_MUTE_MS {
@@ -243,14 +244,14 @@ impl InterruptGuard {
             }
             return;
         }
-        self.me_quiet_ms += WINDOW;
+        self.me_quiet_ms += self.step;
         if self.me_quiet_ms < MIC_GAP_MS {
             return;
         }
         // The utterance ended while still overlapping (so under the mute
         // threshold): a short comment over them ("yeah", "right").
         if let Utterance::Overlapping { start, last_me, .. } = self.utterance {
-            out.push(self.follow_up(NudgeKind::Interjection, last_me + WINDOW - start));
+            out.push(self.follow_up(NudgeKind::Interjection, last_me + self.step - start));
         }
         self.utterance = Utterance::Idle;
     }
@@ -321,7 +322,7 @@ impl InterruptGuard {
             self.utterance = Utterance::Settled;
             return;
         }
-        let overlap_ms = overlap_ms + WINDOW;
+        let overlap_ms = overlap_ms + self.step;
         if overlap_ms < self.config.mute_after_ms {
             self.utterance = Utterance::Overlapping {
                 start,
@@ -445,6 +446,7 @@ mod tests {
         guard: InterruptGuard,
         window: usize,
         log: Vec<(usize, GuardDecision)>,
+        step_ms: u64,
     }
 
     impl Driver {
@@ -457,6 +459,7 @@ mod tests {
                 guard: InterruptGuard::new(mute_allowed, config),
                 window: 0,
                 log: Vec::new(),
+                step_ms: 50,
             }
         }
 
@@ -470,6 +473,7 @@ mod tests {
                     me_vad: me,
                     others_vad: others,
                     mic_rms,
+                    ms: self.step_ms,
                 };
                 for decision in self.guard.on_window(input) {
                     self.log.push((self.window, decision));
@@ -870,5 +874,26 @@ mod tests {
         d.jump_in();
         d.jump_in();
         assert!(d.at(K::ListenOn).is_some());
+    }
+
+    #[test]
+    fn timing_follows_the_real_step_length() {
+        // The pipeline feeds 30 ms VAD frames. They stop at 900 ms (VAD
+        // falls), so really at 500 ms; you start at 1170 ms: 670 ms later.
+        let mut d = Driver::new(true);
+        d.step_ms = 30;
+        d.feed(false, true, 30);
+        d.feed(false, false, 9);
+        d.feed(true, false, 5);
+        assert_eq!(d.kinds(), vec![K::JumpIn]);
+        assert_eq!(d.nudges()[0].ms, 670);
+
+        // Starting at 1200 ms (700 ms after) is fine.
+        let mut d = Driver::new(true);
+        d.step_ms = 30;
+        d.feed(false, true, 30);
+        d.feed(false, false, 10);
+        d.feed(true, false, 5);
+        assert!(d.kinds().is_empty());
     }
 }
